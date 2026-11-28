@@ -247,45 +247,6 @@ h2 {
   font-size:11px;
 }
 
-.rain-summary {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:10px;
-  margin-top:14px;
-}
-
-.rain-summary-box {
-  background:#f6f9fa;
-  border:1px solid #e2e9ed;
-  border-radius:8px;
-  padding:10px 13px;
-  min-width:0;
-}
-
-.rain-summary-box.week {
-  grid-column:1 / -1;
-}
-
-.rain-summary-label {
-  color:var(--muted);
-  text-transform:uppercase;
-  letter-spacing:.55px;
-  font-size:10px;
-  font-weight:700;
-}
-
-.rain-summary-value {
-  color:var(--navy);
-  font-size:23px;
-  font-weight:700;
-  margin-top:4px;
-}
-
-.rain-summary-unit {
-  font-size:12px;
-  color:var(--muted);
-  font-weight:400;
-}
 
 .range-stats {
   display:grid;
@@ -421,16 +382,6 @@ h2 {
   white-space:nowrap;
 }
 
-.chart-note {
-  display:none;
-  padding:9px 11px;
-  margin:9px 0 4px;
-  border-radius:6px;
-  background:#fff4df;
-  color:#79520f;
-  font-size:11px;
-  line-height:1.5;
-}
 
 .info-panel {
   margin-top:14px;
@@ -466,6 +417,22 @@ h2 {
   margin-top:4px;
   overflow-wrap:anywhere;
 }
+
+.qc-panel {
+  margin-top:14px;
+  padding:12px 14px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:#fff;
+}
+.qc-observation {
+  margin-top:7px;
+  color:var(--amber);
+  font-size:11px;
+  line-height:1.5;
+}
+.status-chip.pass { background:#e8f4ed; color:var(--green); }
+.status-chip.review { background:#fff4df; color:var(--amber); }
 
 .qc-section {
   margin-top:12px;
@@ -555,7 +522,6 @@ h2 {
   .range-stats { gap:6px; }
   .range-stat { padding:6px 7px; }
   .range-stat-value { font-size:14px; }
-  .rain-summary-value { font-size:21px; }
   .info-grid { gap:12px; }
 }
 </style>
@@ -628,8 +594,7 @@ h2 {
 
     </div>
     <div class="qc-message" style="margin-top:9px">
-      Choose any date range up to 1 year. Dates use your browser's local time;
-      available observations depend on the historical retention window.
+      Choose any date range up to 1 year. Dates use your browser's local time.
     </div>
   </div>
 
@@ -653,81 +618,20 @@ h2 {
 
     <div class="chart-card">
 
-      <div class="chart-head">
-
-        <div class="station-heading">
-
-          <div class="station-title-row">
-            <h2 id="stationName">Rain Gauge</h2>
-            <span class="status-chip unavailable" id="dataStatus">
-              Unavailable
-            </span>
-          </div>
-
-          <div class="station-provider" id="stationProvider">—</div>
-
-          <div class="station-meta">
-            <span id="stationIdentifier">Station ID: —</span>
-            <span id="stationCounty">County: —</span>
-            <span id="observationTime">Observation: —</span>
-          </div>
-
+      <div class="station-heading">
+        <div class="station-title-row">
+          <h2 id="stationName">Rain Gauge</h2>
+          <span class="status-chip unavailable" id="dataStatus">Unavailable</span>
         </div>
-
+        <div class="station-provider" id="stationProvider">—</div>
+        <div class="station-meta">
+          <span id="stationIdentifier">Station ID: —</span>
+          <span id="stationCounty">County: —</span>
+          <span id="observationTime">Observation: —</span>
+        </div>
       </div>
 
-      <div class="rain-summary">
-
-        <div class="rain-summary-box">
-          <div class="rain-summary-label">1 Hour Rainfall</div>
-          <div class="rain-summary-value" id="rain1hr">—</div>
-        </div>
-
-        <div class="rain-summary-box">
-          <div class="rain-summary-label">24 Hour Rainfall</div>
-          <div class="rain-summary-value" id="rain24hr">—</div>
-        </div>
-
-        <div class="rain-summary-box week">
-          <div class="rain-summary-label">7 Day Total</div>
-          <div class="rain-summary-value" id="rain7day">—</div>
-        </div>
-
-      </div>
-
-    </div>
-
-    <div class="chart-card">
-
-      <div class="chart-head">
-        <h2>Selected Period Statistics</h2>
-        <span class="chart-units">Rainfall (inches)</span>
-      </div>
-
-      <div class="range-stats">
-
-        <div class="range-stat">
-          <div class="range-stat-label">Total Rainfall</div>
-          <div class="range-stat-value" id="rangeTotal">—</div>
-        </div>
-
-        <div class="range-stat">
-          <div class="range-stat-label">Maximum Interval</div>
-          <div class="range-stat-value" id="rangeMax">—</div>
-        </div>
-
-        <div class="range-stat">
-          <div class="range-stat-label">Observations</div>
-          <div class="range-stat-value" id="rangeCount">—</div>
-        </div>
-
-      </div>
-
-    </div>
-
-    <div class="chart-card">
-
-      <div class="chart-head">
+      <div class="chart-head" style="margin-top:14px">
         <h2>Rainfall Observations</h2>
         <span class="chart-units">Individual observations (inches)</span>
       </div>
@@ -758,6 +662,23 @@ h2 {
         <span>Bars represent individual recorded rainfall amounts</span>
       </div>
 
+    </div>
+
+    <div class="chart-card">
+      <div class="range-stats">
+        <div class="range-stat">
+          <div class="range-stat-label">Total Rainfall</div>
+          <div class="range-stat-value" id="rangeTotal">—</div>
+        </div>
+        <div class="range-stat">
+          <div class="range-stat-label">Maximum Interval</div>
+          <div class="range-stat-value" id="rangeMax">—</div>
+        </div>
+        <div class="range-stat">
+          <div class="range-stat-label">Observations</div>
+          <div class="range-stat-value" id="rangeCount">—</div>
+        </div>
+      </div>
     </div>
 
     <div class="chart-card">
@@ -793,55 +714,16 @@ h2 {
         <span id="cumulativeFinal">Period cumulative total: —</span>
       </div>
 
-      <div class="chart-note" id="historyNote"></div>
-
     </div>
 
-    <div class="info-panel">
+    <div class="qc-panel">
+      <span class="status-chip pass" id="qcChip">
+        ✓ All configured QA/QC checks passed
+      </span>
+      <div class="qc-observation" id="qcObservation" hidden></div>
+    </div>
 
-      <div class="info-title">Station Information</div>
-
-      <div class="info-grid">
-
-        <div>
-          <div class="info-item-label">Provider</div>
-          <div class="info-item-value" id="infoProvider">—</div>
-        </div>
-
-        <div>
-          <div class="info-item-label">Sub-watershed</div>
-          <div class="info-item-value" id="infoWatershed">—</div>
-        </div>
-
-        <div>
-          <div class="info-item-label">Display ID</div>
-          <div class="info-item-value" id="infoDisplayId">—</div>
-        </div>
-
-        <div>
-          <div class="info-item-label">Last System Update</div>
-          <div class="info-item-value" id="infoLastUpdate">—</div>
-        </div>
-
-      </div>
-
-      <section class="qc-section">
-
-        <div class="info-title">Data Quality &amp; QA/QC</div>
-
-        <div class="status-row">
-          <span class="status-chip" id="qcChip">
-            QA/QC status: —
-          </span>
-        </div>
-
-        <div class="qc-message" id="qcFlags"></div>
-        <div class="qc-message" id="qcMessage"></div>
-
-        <div class="qc-message" id="qcTimestamp"
-             style="margin-top:5px"></div>
-
-      </section>
+  </section>
 
     </div>
 
@@ -873,7 +755,6 @@ const SERVICE =
 const STATION_LAYER = SERVICE + "/0";
 const OBS_TABLE = SERVICE + "/1";
 
-const RAIN_HISTORY_DAYS = 8;
 const PAGE_SIZE = 2000;
 const REFRESH_MS = 5 * 60 * 1000;
 const CURRENT_MINUTES = 60;
@@ -906,13 +787,6 @@ function fmtNumber(value, digits=2) {
     : n.toFixed(digits);
 }
 
-function fmtRain(value) {
-  return value === null || value === undefined ||
-    value === "" || !Number.isFinite(Number(value))
-    ? "—"
-    : Number(value).toFixed(2) +
-      ' <span class="rain-summary-unit">in</span>';
-}
 
 function fmtDate(value) {
   if (value === null || value === undefined || value === "") {
@@ -1059,6 +933,30 @@ async function queryFeatures(url, params) {
 // The Arcade header should pass station_id.
 // ------------------------------------------------------------
 
+function getRequestedPeriod() {
+  const params = new URLSearchParams(window.location.search);
+  const raw = String(params.get("period") || params.get("range") || "").trim().toLowerCase();
+  const aliases = {
+    "1":"1h", "1h":"1h", "1hr":"1h", "1hour":"1h", "1-hour":"1h",
+    "3":"3h", "3h":"3h", "3hr":"3h", "3hours":"3h", "3-hour":"3h",
+    "6":"6h", "6h":"6h", "6hr":"6h", "6hours":"6h", "6-hour":"6h",
+    "12":"12h", "12h":"12h", "12hr":"12h", "12hours":"12h", "12-hour":"12h",
+    "24":"24h", "24h":"24h", "24hr":"24h", "24hours":"24h", "24-hour":"24h",
+    "48":"48h", "48h":"48h", "48hr":"48h", "48hours":"48h", "48-hour":"48h",
+    "72":"72h", "72h":"72h", "72hr":"72h", "72hours":"72h", "72-hour":"72h",
+    "7d":"7d", "7day":"7d", "7days":"7d", "7-day":"7d", "168h":"7d"
+  };
+  return aliases[raw] || null;
+}
+
+function periodHours(mode) {
+  const hours = {
+    "1h":1, "3h":3, "6h":6, "12h":12,
+    "24":24, "24h":24, "48h":48, "72h":72, "7":168, "7d":168, "30":720
+  };
+  return hours[mode] || 24;
+}
+
 function getRequestedStation() {
 
   const params = new URLSearchParams(window.location.search);
@@ -1135,6 +1033,16 @@ async function loadStations() {
 
   selectedStation = requested || stations[0];
 
+  const requestedPeriod = getRequestedPeriod();
+  if (requestedPeriod) {
+    periodMode = requestedPeriod;
+    periodEnd = Date.now();
+    periodStart = periodEnd - periodHours(requestedPeriod) * 3600000;
+    ["btn24","btn7","btn30","btnCustom"].forEach(id => $(id).classList.remove("active"));
+    if (requestedPeriod === "24h") $("btn24").classList.add("active");
+    $("customControls").classList.remove("open");
+  }
+
   select.disabled = false;
   select.value = String(selectedStation.station_id);
 
@@ -1183,22 +1091,6 @@ function updateStationDetails(station) {
   $("observationTime").textContent =
     "Observation: " + fmtDate(station.obs_time);
 
-  $("rain1hr").innerHTML = fmtRain(station.rain_1hr);
-  $("rain24hr").innerHTML = fmtRain(station.rain_24hr);
-  $("rain7day").innerHTML = fmtRain(station.rain_7day);
-
-  $("infoProvider").textContent =
-    station.Provider || station.provider || "—";
-
-  $("infoWatershed").textContent =
-    station.sub_watershed || "—";
-
-  $("infoDisplayId").textContent =
-    station.display_id || "—";
-
-  $("infoLastUpdate").textContent =
-    fmtDate(station.last_update);
-
   // DATA STATUS
 
   const rawStatus = String(station.data_status || "").trim();
@@ -1240,50 +1132,43 @@ function updateStationDetails(station) {
     kind
   );
 
-  // QA/QC INFORMATION
+  // QA/QC STATUS
+  const qc = String(station.qc_status || "").trim().toLowerCase();
+  const flags = String(station.qc_flags || "").trim();
+  const hasFlags = flags.length > 0 &&
+    !["none", "no flags", "no anomalies", "clear", "0", "[]"].includes(flags.toLowerCase());
+  const message = String(station.qc_message || "").trim();
 
-  const qc = String(station.qc_status || "").trim();
-  const qcLower = qc.toLowerCase();
+  const isPass =
+    qc.includes("pass") ||
+    qc.includes("normal") ||
+    qc === "good" ||
+    qc === "clear";
 
-  let qcKind = "";
-  let qcLabel = qc || "Status unavailable";
+  const isAnomaly =
+    qc.includes("review") ||
+    qc.includes("flag") ||
+    qc.includes("anomal") ||
+    hasFlags ||
+    message.toLowerCase().includes("anomal") ||
+    message.toLowerCase().includes("flag");
 
-  if (
-    qcLower.includes("pass") ||
-    qcLower.includes("normal") ||
-    qcLower === "good" ||
-    qcLower === "clear"
-  ) {
-    qcKind = "pass";
-    qcLabel = "✓ " + qc;
-  } else if (
-    qcLower.includes("review") ||
-    qcLower.includes("flag") ||
-    qcLower.includes("anomal")
-  ) {
-    qcKind = "review";
-    qcLabel = "Review — " + qc;
-  } else if (
-    qcLower.includes("unknown") ||
-    qcLower.includes("incomplete")
-  ) {
-    qcLabel = "QA/QC checks incomplete";
+  const chip = $("qcChip");
+  const observation = $("qcObservation");
+
+  if (isPass && !isAnomaly) {
+    setChip(chip, "✓ All configured QA/QC checks passed", "pass");
+    observation.hidden = true;
+    observation.textContent = "";
+  } else if (isAnomaly) {
+    setChip(chip, "● Anomaly Detected – Flagged for Review", "review");
+    observation.hidden = false;
+    observation.textContent = "Flagged observation: " + fmtDate(station.obs_time);
+  } else {
+    setChip(chip, "● QA/QC Status Unavailable – Flagged for Review", "review");
+    observation.hidden = true;
+    observation.textContent = "";
   }
-
-  setChip($("qcChip"), qcLabel, qcKind);
-
-  $("qcFlags").textContent = station.qc_flags
-    ? "QC Flags: " + station.qc_flags
-    : "";
-
-  $("qcMessage").textContent = station.qc_message
-    ? "QC Message: " + station.qc_message
-    : "";
-
-  $("qcTimestamp").textContent = station.qc_timestamp
-    ? "Last QC check: " + fmtDate(station.qc_timestamp) +
-      (station.qc_version ? " · Version " + station.qc_version : "")
-    : "";
 }
 
 // ------------------------------------------------------------
@@ -1729,37 +1614,6 @@ function updateStatistics(rows) {
 }
 
 // ------------------------------------------------------------
-// HISTORY RETENTION NOTICE
-// ------------------------------------------------------------
-
-function updateHistoryNote() {
-
-  const note = $("historyNote");
-
-  const selectedDays =
-    (periodEnd-periodStart)/86400000;
-
-  if (selectedDays > RAIN_HISTORY_DAYS) {
-
-    note.textContent =
-      "Historical rainfall observations are currently retained " +
-      "for approximately " + RAIN_HISTORY_DAYS +
-      " days. This selected period exceeds the available retention " +
-      "window. The charts and cumulative total therefore reflect " +
-      "only observations still present in the historical table, " +
-      "not a complete record for the entire selected period.";
-
-    note.style.display = "block";
-
-  } else {
-
-    note.textContent = "";
-    note.style.display = "none";
-
-  }
-}
-
-// ------------------------------------------------------------
 // RENDER ALL RAINFALL INFORMATION
 // ------------------------------------------------------------
 
@@ -1770,7 +1624,6 @@ function renderRainfall(rows) {
   updateStatistics(rows);
   renderObservationChart(rows);
   renderCumulativeChart(rows);
-  updateHistoryNote();
 }
 
 // ------------------------------------------------------------
@@ -1796,13 +1649,8 @@ async function refreshSelectedStation() {
 
       periodEnd = Date.now();
 
-      const hours =
-        periodMode === "24" ? 24 :
-        periodMode === "7" ? 168 :
-        720;
-
       periodStart =
-        periodEnd - hours * 3600000;
+        periodEnd - periodHours(periodMode) * 3600000;
     }
 
     // Refresh current station totals and metadata.
@@ -2094,7 +1942,7 @@ function exportBrandedReport() {
   };
   const observationChartImage = chartDataUri("rainChart");
   const cumulativeChartImage = chartDataUri("cumulativeChart");
-  const report = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BCRAGD Rainfall Summary — ${escapeHtml(selectedStation.station_name || selectedStation.station_id)}</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#20313d;font:13px Arial,sans-serif}.sheet{max-width:1000px;margin:24px auto;background:#fff;padding:28px 34px;box-shadow:0 2px 14px #0001}header{display:flex;align-items:center;gap:18px;background:#17354b;color:#fff;padding:18px 20px;border-radius:8px}header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#fff}h1{font-size:22px;margin:0 0 5px}header p{margin:0;opacity:.85;font-size:11px}h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}.meta{margin-top:10px;color:#657783;font-size:11px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}.stats div{background:#f4f7f8;border:1px solid #d9e2e7;border-radius:6px;padding:10px}.k{font-size:9px;color:#657783;text-transform:uppercase;font-weight:bold;letter-spacing:.5px}.v{font-size:15px;color:#17354b;font-weight:bold;margin-top:4px}.note{font-size:10px;color:#657783;line-height:1.5}.chart{display:block;width:100%;border:1px solid #e1e7eb;border-radius:6px;margin:8px 0 16px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;box-shadow:none;padding:12mm}}@media(max-width:650px){.sheet{margin:0;padding:15px}.stats{grid-template-columns:1fr 1fr}header{align-items:flex-start}header img{width:48px;height:48px}}</style></head><body><div class="sheet"><header><img src="${logo}" alt="BCRAGD seal"><div><h1>Rainfall Monitoring Summary</h1><p>BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</p><p>Prepared ${fmtDate(Date.now())}</p></div></header><div class="meta"><strong>${escapeHtml(selectedStation.station_name || "Rain Gauge")}</strong><br>${escapeHtml(selectedStation.provider || selectedStation.Provider || "Provider not reported")} · Station ${escapeHtml(selectedStation.station_id)} · ${escapeHtml(selectedStation.county || "County not reported")}</div><h2>Rainfall Observations</h2><img class="chart" src="${observationChartImage}" alt="Individual rainfall observations"><h2>Cumulative Rainfall</h2><img class="chart" src="${cumulativeChartImage}" alt="Cumulative rainfall"><h2>Selected Period Statistics</h2><div class="stats"><div><div class="k">Observations</div><div class="v">${observations.length.toLocaleString()}</div></div><div><div class="k">Total Rainfall</div><div class="v">${total.toFixed(2)} in</div></div><div><div class="k">Maximum Interval</div><div class="v">${maximum.toFixed(2)} in</div></div><div><div class="k">1 Hour Rainfall</div><div class="v">${reportRain(selectedStation.rain_1hr)}</div></div><div><div class="k">24 Hour Rainfall</div><div class="v">${reportRain(selectedStation.rain_24hr)}</div></div><div><div class="k">7 Day Rainfall</div><div class="v">${reportRain(selectedStation.rain_7day)}</div></div></div><h2>Data Notes</h2><p>${escapeHtml($("qcChip").textContent || "QA/QC status not reported")}</p><p>${escapeHtml($("qcFlags").textContent || "No QA/QC flags reported.")}</p><p>${escapeHtml($("qcMessage").textContent || "No additional QA/QC message reported.")}</p><p class="note">Rainfall observations and summary statistics are provisional and are provided for informational purposes. The cumulative chart represents the sum of observations returned for the selected period and may be incomplete when the selected period exceeds the historical retention window.</p><p class="note">Source: BCRAGD public rainfall monitoring services.</p></div></body></html>`;
+  const report = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BCRAGD Rainfall Summary — ${escapeHtml(selectedStation.station_name || selectedStation.station_id)}</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#20313d;font:13px Arial,sans-serif}.sheet{max-width:1000px;margin:24px auto;background:#fff;padding:28px 34px;box-shadow:0 2px 14px #0001}header{display:flex;align-items:center;gap:18px;background:#17354b;color:#fff;padding:18px 20px;border-radius:8px}header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#fff}h1{font-size:22px;margin:0 0 5px}header p{margin:0;opacity:.85;font-size:11px}h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}.meta{margin-top:10px;color:#657783;font-size:11px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}.stats div{background:#f4f7f8;border:1px solid #d9e2e7;border-radius:6px;padding:10px}.k{font-size:9px;color:#657783;text-transform:uppercase;font-weight:bold;letter-spacing:.5px}.v{font-size:15px;color:#17354b;font-weight:bold;margin-top:4px}.note{font-size:10px;color:#657783;line-height:1.5}.chart{display:block;width:100%;border:1px solid #e1e7eb;border-radius:6px;margin:8px 0 16px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;box-shadow:none;padding:12mm}}@media(max-width:650px){.sheet{margin:0;padding:15px}.stats{grid-template-columns:1fr 1fr}header{align-items:flex-start}header img{width:48px;height:48px}}</style></head><body><div class="sheet"><header><img src="${logo}" alt="BCRAGD seal"><div><h1>Rainfall Monitoring Summary</h1><p>BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</p><p>Prepared ${fmtDate(Date.now())}</p></div></header><div class="meta"><strong>${escapeHtml(selectedStation.station_name || "Rain Gauge")}</strong><br>${escapeHtml(selectedStation.provider || selectedStation.Provider || "Provider not reported")} · Station ${escapeHtml(selectedStation.station_id)} · ${escapeHtml(selectedStation.county || "County not reported")}</div><h2>Rainfall Observations</h2><img class="chart" src="${observationChartImage}" alt="Individual rainfall observations"><h2>Cumulative Rainfall</h2><img class="chart" src="${cumulativeChartImage}" alt="Cumulative rainfall"><h2>Selected Period Statistics</h2><div class="stats"><div><div class="k">Observations</div><div class="v">${observations.length.toLocaleString()}</div></div><div><div class="k">Total Rainfall</div><div class="v">${total.toFixed(2)} in</div></div><div><div class="k">Maximum Interval</div><div class="v">${maximum.toFixed(2)} in</div></div><div><div class="k">1 Hour Rainfall</div><div class="v">${reportRain(selectedStation.rain_1hr)}</div></div><div><div class="k">24 Hour Rainfall</div><div class="v">${reportRain(selectedStation.rain_24hr)}</div></div><div><div class="k">7 Day Rainfall</div><div class="v">${reportRain(selectedStation.rain_7day)}</div></div></div><h2>Data Notes</h2><p>${escapeHtml($("qcChip").textContent || "QA/QC status not reported")}</p><p>${escapeHtml($("qcObservation").textContent || "No flagged observation reported.")}</p><p class="note">Rainfall observations and summary statistics are provisional and are provided for informational purposes. The cumulative chart represents the sum of observations returned for the selected period and may be incomplete when the selected period exceeds the historical retention window.</p><p class="note">Source: BCRAGD public rainfall monitoring services.</p></div></body></html>`;
   downloadBlob(new Blob([report], {type:"text/html;charset=utf-8"}), safeFilename(selectedStation.station_name)+"-BCRAGD-rainfall-summary.html");
 }
 
