@@ -107,6 +107,15 @@
   .chart-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   h2 { margin:0; font-size:16px; color:var(--navy); }
   .chart-units { color:var(--muted); font-size:11px; }
+  .discharge-panel { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+  .discharge-panel[hidden] { display:none !important; }
+  #dischargeChart { display:block; width:100%; height:300px; margin-top:8px; }
+  .discharge-line { fill:none; stroke:#28764b; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; }
+  .discharge-hover-line { stroke:#6c8797; stroke-width:1; stroke-dasharray:4 4; }
+  .discharge-hover-dot { fill:#28764b; stroke:white; stroke-width:2; }
+  .discharge-legend { display:flex; gap:7px; align-items:center; color:var(--muted); font-size:11px; padding:7px 5px 2px; }
+  .discharge-swatch { display:inline-block; width:20px; height:3px; background:#28764b; border-radius:2px; }
+  .discharge-note { color:var(--muted); font-size:11px; margin-top:6px; }
   #chartWrap { position:relative; width:100%; min-height:300px; margin-top:8px; }
   #chart { display:block; width:100%; height:300px; overflow:visible; }
   .gridline { stroke:#e6ecef; stroke-width:1; }
@@ -132,15 +141,15 @@
   .chart-slider-labels { display:flex; justify-content:space-between; align-items:center;
                          gap:10px; flex-wrap:wrap; margin:0 12px 7px; }
   .chart-slider-labels label { margin:0; font-size:9px; letter-spacing:.45px; }
-  #sliderReadout { color:var(--navy); font-size:11px; font-weight:700; }
-  #chartSlider { display:block; width:calc(87.333% + 16px); height:28px;
+  #sliderReadout, #dischargeSliderReadout { color:var(--navy); font-size:11px; font-weight:700; }
+  #chartSlider, #dischargeSlider { display:block; width:calc(87.333% + 16px); height:28px;
                  margin:0 0 0 calc(10% - 8px); cursor:pointer;
                  accent-color:var(--blue); touch-action:pan-y; }
-  #chartSlider::-webkit-slider-runnable-track { height:6px; border-radius:4px; }
-  #chartSlider::-moz-range-track { height:6px; border-radius:4px; }
-  #chartSlider::-webkit-slider-thumb { width:16px; height:16px; margin-top:-5px; }
-  #chartSlider::-moz-range-thumb { width:16px; height:16px; }
-  #chartSlider:disabled { opacity:.45; cursor:default; }
+  #chartSlider::-webkit-slider-runnable-track, #dischargeSlider::-webkit-slider-runnable-track { height:6px; border-radius:4px; }
+  #chartSlider::-moz-range-track, #dischargeSlider::-moz-range-track { height:6px; border-radius:4px; }
+  #chartSlider::-webkit-slider-thumb, #dischargeSlider::-webkit-slider-thumb { width:16px; height:16px; margin-top:-5px; }
+  #chartSlider::-moz-range-thumb, #dischargeSlider::-moz-range-thumb { width:16px; height:16px; }
+  #chartSlider:disabled, #dischargeSlider:disabled { opacity:.45; cursor:default; }
   .chart-footer { display:flex; justify-content:space-between; gap:10px; color:var(--muted);
                   font-size:11px; padding:2px 5px 4px; flex-wrap:wrap; }
   .chart-legend { display:flex; gap:14px; flex-wrap:wrap; align-items:center; padding:7px 5px 2px; color:var(--muted); font-size:11px; }
@@ -154,7 +163,7 @@
   .compare-note { color:var(--muted); font-size:11px; line-height:1.45; margin-top:8px; }
   .compare-remove { color:#8b3430; border-color:#e2c4c1; }
   .qc-section { margin-top:12px; }
-  .rain-toggle-row { display:flex; justify-content:flex-end; margin:10px 0 0; }
+  .rain-toggle-row { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin:10px 0 0; }
   .rain-card { margin-top:10px; border:1px solid var(--line); border-radius:10px; padding:16px 14px 10px; }
   .rain-total { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:10px 0 6px; }
   .rain-total-box { background:#f6f9fa; border:1px solid #e2e9ed; border-radius:7px; padding:8px 12px; min-width:150px; }
@@ -328,6 +337,39 @@
           <span id="pointCount">0 observations</span>
           <span>Use the slider to inspect observations</span>
         </div>
+        <section class="discharge-panel" id="dischargePanel" hidden aria-label="Discharge hydrograph">
+          <div class="chart-head">
+            <h2>Discharge Hydrograph</h2>
+            <div class="chart-units">Discharge (cubic feet per second, CFS)</div>
+          </div>
+          <div class="range-stats" aria-label="Discharge statistics for selected hydrograph period">
+            <div class="range-stat">
+              <div class="range-stat-label">Minimum</div>
+              <div class="range-stat-value" id="dischargeRangeMin">—</div>
+            </div>
+            <div class="range-stat">
+              <div class="range-stat-label">Maximum</div>
+              <div class="range-stat-value" id="dischargeRangeMax">—</div>
+            </div>
+            <div class="range-stat">
+              <div class="range-stat-label">Range</div>
+              <div class="range-stat-value" id="dischargeRangeValue">—</div>
+            </div>
+          </div>
+          <svg id="dischargeChart" viewBox="0 0 900 300" role="img" aria-label="Discharge hydrograph">
+            <text x="450" y="145" text-anchor="middle" class="axis-label">Select Show Discharge to load observations.</text>
+          </svg>
+          <div class="discharge-legend"><span class="discharge-swatch"></span><span>Recorded discharge</span></div>
+          <div class="chart-slider-wrap" id="dischargeSliderWrap">
+            <div class="chart-slider-labels">
+              <label for="dischargeSlider">DRAG TO INSPECT OBSERVATIONS</label>
+              <span id="dischargeSliderReadout">Select a point on the chart</span>
+            </div>
+            <input id="dischargeSlider" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Select a discharge observation" />
+          </div>
+          <div class="discharge-note" id="dischargeNote">Discharge observations are retrieved from the shared BCRAGD observation table.</div>
+          <div class="chart-footer"><span id="dischargePointCount">0 observations</span><span>Use the slider to inspect observations</span></div>
+        </section>
       </div>
 
       <!-- Stream QA/QC belongs directly beneath the hydrograph, not beneath rainfall. -->
@@ -339,6 +381,7 @@
       </section>
 
       <div class="rain-toggle-row">
+        <button id="dischargeToggle" type="button" aria-expanded="false" hidden>Show Discharge</button>
         <button id="rainToggle" type="button" aria-expanded="false">Show Rainfall</button>
       </div>
       <section class="rain-card" id="rainCard" hidden aria-label="Associated rainfall observations">
@@ -389,6 +432,7 @@
   const PAGE_SIZE = 2000;
   const LONG_RANGE_DAYS = 30;
   const MAX_CHART_POINTS = 5000;
+  const DISCHARGE_GAGE_IDS = new Set(["0817887350", "08178880", "08178980", "08197936"]);
   const REFRESH_MS = 5 * 60 * 1000;
 
   const $ = id => document.getElementById(id);
@@ -403,6 +447,9 @@
   let customStartDate = "";
   let customEndDate = "";
   let observations = [];
+  let dischargeObservations = [];
+  let dischargeShown = false;
+  let dischargeRequestId = 0;
   let refreshTimer = null;
   let requestInProgress = false;
   let rainfallShown = ["1", "true", "yes"].includes(
@@ -433,6 +480,7 @@
     $("rainToggle").setAttribute("aria-expanded", rainfallShown ? "true" : "false");
   }
   initializeUrlState();
+  $("dischargePanel").hidden = true;
 
   function fmtDate(value, includeSeconds=false) {
     if (value === null || value === undefined || value === "") return "Unavailable";
@@ -470,6 +518,32 @@
       if (!data.exceededTransferLimit || features.length === 0) break;
       if (page === 149) throw new Error("ArcGIS pagination safety limit reached; narrow the selected date range and try again.");
       offset += features.length;
+    }
+    return all;
+  }
+
+  // Dedicated ArcGIS pagination for discharge observations. Requests are
+  // ordered by OBJECTID so offset pages remain deterministic. Continue while
+  // the service reports a transfer limit OR a full page is returned.
+  async function queryDischargeFeaturesPaged(url, params) {
+    const all = [];
+    let offset = 0;
+    for (let page = 0; page < 500; page++) {
+      const p = new URLSearchParams({
+        f:"json", ...params,
+        resultOffset:String(offset),
+        resultRecordCount:String(PAGE_SIZE)
+      });
+      const response = await fetch(url + "/query?" + p.toString(), {mode:"cors"});
+      if (!response.ok) throw new Error("ArcGIS discharge request failed (HTTP " + response.status + ").");
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message || "ArcGIS returned a discharge query error.");
+      const features = data.features || [];
+      all.push(...features.map(f => f.attributes || {}));
+      if (features.length === 0) break;
+      offset += features.length;
+      if (!data.exceededTransferLimit && features.length < PAGE_SIZE) break;
+      if (page === 499) throw new Error("Discharge pagination safety limit reached. Please narrow the selected date range.");
     }
     return all;
   }
@@ -591,6 +665,165 @@
     return Array.from(unique.values())
       .filter(r => r.obs_time !== null && r.stage !== null && Number.isFinite(Number(r.stage)))
       .sort((a,b) => Number(a.obs_time) - Number(b.obs_time));
+  }
+
+  async function loadDischargeObservations(gageId, hours, dateRange=null) {
+    if (!DISCHARGE_GAGE_IDS.has(String(gageId))) return [];
+    let startMs, endMs;
+    if (dateRange && dateRange.start && dateRange.end) {
+      startMs = new Date(dateRange.start + "T00:00:00").getTime();
+      const endExclusive = new Date(dateRange.end + "T00:00:00");
+      endExclusive.setDate(endExclusive.getDate() + 1);
+      endMs = endExclusive.getTime();
+    } else {
+      endMs = Date.now();
+      startMs = endMs - hours * 60 * 60 * 1000;
+    }
+
+    const baseWhere = "gage_id = '" + escSql(gageId) + "' AND discharge IS NOT NULL";
+    const rangeDays = (endMs - startMs) / 86400000;
+    const chunkMs = rangeDays > LONG_RANGE_DAYS ? LONG_RANGE_DAYS * 86400000 : endMs - startMs;
+    const chunks = [];
+    for (let cursor = startMs; cursor < endMs; cursor += Math.max(chunkMs, 1)) {
+      chunks.push({start:cursor, end:Math.min(endMs, cursor + Math.max(chunkMs, 1))});
+    }
+
+    // Each 30-day window is independently paginated. This prevents the
+    // service's 2,000-record transfer limit from truncating longer histories.
+    const batches = await Promise.all(chunks.map(chunk => queryDischargeFeaturesPaged(OBS_TABLE, {
+      where: baseWhere + " AND obs_time >= TIMESTAMP '" + arcGisTimestamp(chunk.start) +
+        "' AND obs_time < TIMESTAMP '" + arcGisTimestamp(chunk.end) + "'",
+      outFields:"OBJECTID,gage_id,obs_time,discharge",
+      returnGeometry:"false",
+      orderByFields:"OBJECTID ASC"
+    })));
+    const unique = new Map();
+    batches.flat().forEach(row => {
+      if (row.OBJECTID !== null && row.OBJECTID !== undefined) unique.set(String(row.OBJECTID), row);
+    });
+    return Array.from(unique.values())
+      .filter(r => r.obs_time !== null && r.obs_time !== undefined && r.discharge !== null &&
+        r.discharge !== undefined && Number.isFinite(Number(r.discharge)))
+      .sort((a,b) => Number(a.obs_time) - Number(b.obs_time));
+  }
+
+  function renderDischargeChart(rows) {
+    const svg = $("dischargeChart");
+    const slider = $("dischargeSlider");
+    const sliderReadout = $("dischargeSliderReadout");
+    const W=900, H=300, L=90, R=24, T=18, B=48;
+    const pw=W-L-R, ph=H-T-B;
+    if (!rows.length) {
+      svg.innerHTML = '<text x="450" y="145" text-anchor="middle" class="axis-label">No discharge observations are available for this gage and period.</text>';
+      $("dischargePointCount").textContent = "0 observations";
+      $("dischargeRangeMin").textContent = "—";
+      $("dischargeRangeMax").textContent = "—";
+      $("dischargeRangeValue").textContent = "—";
+      slider.disabled = true; slider.min = "0"; slider.max = "0"; slider.value = "0";
+      sliderReadout.textContent = "No observations to inspect";
+      return;
+    }
+    const xmin = Math.min(...rows.map(r => Number(r.obs_time)));
+    const xmaxRaw = Math.max(...rows.map(r => Number(r.obs_time)));
+    const xmax = xmaxRaw === xmin ? xmin + 60000 : xmaxRaw;
+    const values = rows.map(r => Number(r.discharge));
+    const minObserved = Math.min(...values);
+    const maxObserved = Math.max(...values);
+    $("dischargeRangeMin").textContent = fmtNumber(minObserved) + " CFS";
+    $("dischargeRangeMax").textContent = fmtNumber(maxObserved) + " CFS";
+    $("dischargeRangeValue").textContent = fmtNumber(maxObserved - minObserved) + " CFS";
+    const minValue = Math.min(0, ...values);
+    const maxValue = Math.max(...values);
+    const axis = niceAxisBounds(minValue, maxValue > minValue ? maxValue : minValue + 1, 6);
+    const ymin = Math.min(0, axis.lower), ymax = axis.upper;
+    const x = t => L + ((Number(t)-xmin)/(xmax-xmin))*pw;
+    const y = v => T + ((ymax-Number(v))/(ymax-ymin))*ph;
+    let out = '<text class="axis-label" x="20" y="' + (H/2) + '" text-anchor="middle" transform="rotate(-90 20 ' + (H/2) + ')" style="font-size:12px;font-weight:700">Discharge (CFS)</text>';
+    const yTicks = Math.max(1, Math.round((ymax-ymin)/axis.step));
+    for (let i=0;i<=yTicks;i++) {
+      const val=ymin+axis.step*i, yy=y(val);
+      out += '<line class="gridline" x1="' + L + '" y1="' + yy + '" x2="' + (W-R) + '" y2="' + yy + '"/>';
+      out += '<text class="axis-label" x="' + (L-10) + '" y="' + (yy+4) + '" text-anchor="end">' + val.toFixed(axis.decimals) + '</text>';
+    }
+    for (let i=0;i<=5;i++) {
+      const val=xmin+(xmax-xmin)*i/5, xx=x(val), d=new Date(val);
+      const label=(!customRange && periodHours===24)
+        ? new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",hour:"numeric"}).format(d)
+        : new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",month:"numeric",day:"numeric"}).format(d);
+      out += '<line class="gridline" x1="' + xx + '" y1="' + T + '" x2="' + xx + '" y2="' + (H-B) + '"/>';
+      out += '<text class="axis-label" x="' + xx + '" y="' + (H-19) + '" text-anchor="middle">' + label + '</text>';
+    }
+    const intervals=[];
+    for (let i=1;i<rows.length;i++) {
+      const gap=Number(rows[i].obs_time)-Number(rows[i-1].obs_time);
+      if (gap>0) intervals.push(gap);
+    }
+    intervals.sort((a,b)=>a-b);
+    const typical=intervals.length ? intervals[Math.floor((intervals.length-1)/2)] : 3600000;
+    const gapThreshold=typical*1.8;
+    let path="";
+    rows.forEach((r,i)=>{
+      const t=Number(r.obs_time), v=Number(r.discharge);
+      const breakLine=i===0 || t-Number(rows[i-1].obs_time)>gapThreshold;
+      path += (breakLine ? "M" : "L") + x(t).toFixed(2) + "," + y(v).toFixed(2) + " ";
+    });
+    out += '<path class="discharge-line" d="' + path + '"/>';
+    out += '<line id="dischargeHoverLine" class="discharge-hover-line" x1="0" y1="' + T + '" x2="0" y2="' + (H-B) + '" visibility="hidden"/>';
+    out += '<circle id="dischargeHoverDot" class="discharge-hover-dot" cx="0" cy="0" r="5" visibility="hidden"/>';
+    svg.innerHTML=out;
+
+    function inspectDischarge(index) {
+      const idx=Math.max(0,Math.min(rows.length-1,Number(index)||0));
+      const row=rows[idx], timestamp=Number(row.obs_time), xx=x(timestamp), yy=y(Number(row.discharge));
+      const hoverLine=$("dischargeHoverLine"), hoverDot=$("dischargeHoverDot");
+      hoverLine.setAttribute("x1",xx); hoverLine.setAttribute("x2",xx); hoverLine.setAttribute("visibility","visible");
+      hoverDot.setAttribute("cx",xx); hoverDot.setAttribute("cy",yy); hoverDot.setAttribute("visibility","visible");
+      slider.value=String(idx);
+      sliderReadout.textContent=fmtNumber(row.discharge) + " CFS  •  " + fmtDate(row.obs_time);
+    }
+    function hideDischargeObservation() {
+      $("dischargeHoverLine").setAttribute("visibility","hidden");
+      $("dischargeHoverDot").setAttribute("visibility","hidden");
+    }
+    slider.disabled = false;
+    slider.min = "0"; slider.max = String(rows.length - 1); slider.step = "1";
+    slider.value = String(rows.length - 1);
+    sliderReadout.textContent = "Drag to inspect observations";
+    hideDischargeObservation();
+    slider.oninput = () => inspectDischarge(slider.value);
+    slider.onpointerup = hideDischargeObservation;
+    slider.onpointercancel = hideDischargeObservation;
+    slider.onkeyup = hideDischargeObservation;
+    slider.onblur = hideDischargeObservation;
+    $("dischargePointCount").textContent = rows.length.toLocaleString() + " observations" +
+      (rows.length > MAX_CHART_POINTS ? " (all records retrieved; display may be dense)" : "");
+  }
+
+  async function refreshDischarge() {
+    if (!dischargeShown || !selectedGage || !DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id))) return;
+    const requestId = ++dischargeRequestId;
+    $("dischargeNote").textContent = "Loading discharge observations…";
+    try {
+      const rows = await loadDischargeObservations(selectedGage.gage_id, periodHours,
+        customRange ? {start:customStartDate,end:customEndDate} : null);
+      if (requestId !== dischargeRequestId) return;
+      dischargeObservations = rows;
+      renderDischargeChart(rows);
+      $("dischargeNote").textContent = rows.length
+        ? "Retrieved " + rows.length.toLocaleString() + " discharge observations for the selected period."
+        : "No discharge observations were found for the selected period.";
+    } catch (err) {
+      if (requestId !== dischargeRequestId) return;
+      dischargeObservations = [];
+      $("dischargeChart").innerHTML = '<text x="450" y="145" text-anchor="middle" class="axis-label">Discharge data could not be loaded.</text>';
+      $("dischargePointCount").textContent = "Discharge data unavailable";
+      $("dischargeRangeMin").textContent = "—";
+      $("dischargeRangeMax").textContent = "—";
+      $("dischargeRangeValue").textContent = "—";
+      $("dischargeSlider").disabled = true;
+      $("dischargeSliderReadout").textContent = "Discharge data unavailable";
+      $("dischargeNote").textContent = "Discharge request failed: " + err.message;
+    }
   }
 
   // Preserve temporal shape and short-lived peaks by retaining each bucket's
@@ -841,6 +1074,16 @@
   }
 
   function updateGageDetails(g) {
+    const dischargeEligible = DISCHARGE_GAGE_IDS.has(String(g.gage_id));
+    const dischargeButton = $("dischargeToggle");
+    dischargeButton.hidden = !dischargeEligible;
+    if (!dischargeEligible) {
+      dischargeShown = false;
+      dischargeObservations = [];
+      $("dischargePanel").hidden = true;
+      dischargeButton.textContent = "Show Discharge";
+      dischargeButton.setAttribute("aria-expanded", "false");
+    }
     $("chartTitle").textContent = g.gage_name || "Stream Gage";
     $("chartProvider").textContent = [g.provider, g.gage_id].filter(v => v !== null && v !== undefined && String(v).trim() !== "").join(" ") || "Provider / gage ID not reported";
     const unit = g.stage_unit || "";
@@ -1271,6 +1514,7 @@
       if (comparisonGage) comparisonObservations = results[2] || [];
       renderChart(rows);
       updateHistoricalQcStatus(qcResult.result, qcResult.error, "qcChip", "qcMessage", "Stream gage");
+      if (dischargeShown) await refreshDischarge();
       if (rainfallShown) await refreshRainfall();
       $("refreshNote").textContent="Last checked " + new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit"}).format(new Date()) + " CT";
       if (!rows.length) showMessage("No stage observations were returned for this gage and time window. The current gage information may still be available.");
@@ -1325,6 +1569,16 @@
   });
   $("addCompareGage").addEventListener("click", addComparison);
   $("removeCompareGage").addEventListener("click", clearComparison);
+
+  $("dischargeToggle").addEventListener("click", async ()=>{
+    if (!selectedGage || !DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id))) return;
+    dischargeShown = !dischargeShown;
+    $("dischargePanel").hidden = !dischargeShown;
+    $("dischargeToggle").textContent = dischargeShown ? "Hide Discharge" : "Show Discharge";
+    $("dischargeToggle").setAttribute("aria-expanded", dischargeShown ? "true" : "false");
+    if (dischargeShown) await refreshDischarge();
+    else dischargeRequestId++;
+  });
 
   $("rainToggle").addEventListener("click", async ()=>{
     rainfallShown = !rainfallShown;
@@ -1503,20 +1757,39 @@
 
   function exportObservationCsv() {
     if (!observations.length) { showMessage("There are no observations in the selected range to export.",true); return; }
-    const headers=["gage_name","gage_id","obs_time_central","stage","stage_unit","qc_status","qc_flags","qc_message"];
+    const includeDischarge = DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id));
+    const dischargeByMinute = new Map();
+    if (includeDischarge) {
+      dischargeObservations.forEach(r => {
+        const minuteKey = Math.round(Number(r.obs_time) / 60000);
+        dischargeByMinute.set(minuteKey, r.discharge);
+      });
+    }
+    const headers=["gage_name","gage_id","obs_time_central","stage","stage_unit"];
+    if (includeDischarge) headers.push("discharge_cfs");
+    headers.push("qc_status","qc_flags","qc_message");
     const rows=[headers.join(",")];
-    observations.forEach(r => rows.push([
-      selectedGage.gage_name, selectedGage.gage_id, fmtDate(r.obs_time),
-      r.stage, r.stage_unit || selectedGage.stage_unit || "", r.qc_status, r.qc_flags, r.qc_message
-    ].map(csvCell).join(",")));
+    observations.forEach(r => {
+      const row = [selectedGage.gage_name, selectedGage.gage_id, fmtDate(r.obs_time),
+        r.stage, r.stage_unit || selectedGage.stage_unit || ""];
+      if (includeDischarge) {
+        const minuteKey = Math.round(Number(r.obs_time) / 60000);
+        row.push(dischargeByMinute.has(minuteKey) ? dischargeByMinute.get(minuteKey) : "");
+      }
+      row.push(r.qc_status, r.qc_flags, r.qc_message);
+      rows.push(row.map(csvCell).join(","));
+    });
     if (comparisonGage && comparisonObservations.length) {
       rows.push("");
       rows.push("Comparison gage observations");
       rows.push(headers.join(","));
-      comparisonObservations.forEach(r => rows.push([
-        comparisonGage.gage_name, comparisonGage.gage_id, fmtDate(r.obs_time),
-        r.stage, r.stage_unit || comparisonGage.stage_unit || "", r.qc_status, r.qc_flags, r.qc_message
-      ].map(csvCell).join(",")));
+      comparisonObservations.forEach(r => {
+        const row = [comparisonGage.gage_name, comparisonGage.gage_id, fmtDate(r.obs_time),
+          r.stage, r.stage_unit || comparisonGage.stage_unit || ""];
+        if (includeDischarge) row.push("");
+        row.push(r.qc_status, r.qc_flags, r.qc_message);
+        rows.push(row.map(csvCell).join(","));
+      });
     }
     downloadBlob(new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"}),
       safeFilename(selectedGage.gage_name)+"-observations.csv");
@@ -1530,6 +1803,26 @@
     const min=Math.min(...values), max=Math.max(...values);
     const mean=values.reduce((a,b)=>a+b,0)/values.length;
     const unit=observations.find(r=>r.stage_unit)?.stage_unit || selectedGage.stage_unit || "ft";
+    const includeDischarge = dischargeShown && DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id)) && dischargeObservations.length > 0;
+    let dischargeReportSection = "";
+    let dischargeStatsReportSection = "";
+    if (includeDischarge) {
+      const dischargeValues = dischargeObservations.map(r => Number(r.discharge)).filter(Number.isFinite);
+      if (dischargeValues.length) {
+        const dMin = Math.min(...dischargeValues), dMax = Math.max(...dischargeValues);
+        const dMean = dischargeValues.reduce((a,b) => a+b,0) / dischargeValues.length;
+        const dischargeSvg = $("dischargeChart").cloneNode(true);
+        dischargeSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+        const dischargeSvgStyle = document.createElementNS("http://www.w3.org/2000/svg", "style");
+        dischargeSvgStyle.textContent = ".gridline{stroke:#e6ecef;stroke-width:1}.axis-label{fill:#687985;font-size:11px}.discharge-line{fill:none;stroke:#28764b;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}.discharge-hover-line{stroke:#6c8797;stroke-width:1;stroke-dasharray:4 4}.discharge-hover-dot{fill:#28764b;stroke:white;stroke-width:2}";
+        dischargeSvg.insertBefore(dischargeSvgStyle, dischargeSvg.firstChild);
+        const dischargeChartSvg = new XMLSerializer().serializeToString(dischargeSvg);
+        const dischargeChartData = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(dischargeChartSvg)));
+        dischargeReportSection = `<h2>Discharge Hydrograph</h2><img class="chart" src="${dischargeChartData}" alt="Discharge hydrograph">`;
+        dischargeStatsReportSection = `<h2>Discharge Statistics</h2><div class="stats discharge-stats"><div class="stat-column"><div><div class="k">Observations</div><div class="v">${dischargeObservations.length.toLocaleString()}</div></div><div><div class="k">Minimum Discharge</div><div class="v">${fmtNumber(dMin)} CFS</div></div><div><div class="k">Maximum Discharge</div><div class="v">${fmtNumber(dMax)} CFS</div></div></div><div class="stat-column"><div><div class="k">Mean Discharge</div><div class="v">${fmtNumber(dMean)} CFS</div></div><div><div class="k">Discharge Range</div><div class="v">${fmtNumber(dMax-dMin)} CFS</div></div></div></div>`;
+      }
+    }
+    const stageStatsReportTitle = includeDischarge ? "<h2>Stage Statistics</h2>" : "";
     const visibleLegendItems = getVisibleLegendItems();
     const reportLegend = legendHtml(visibleLegendItems);
     const reportChart = $("chart").cloneNode(true);
@@ -1547,12 +1840,17 @@
 header{display:flex;align-items:center;gap:18px;background:#17354b;color:#fff;padding:18px 20px;border-radius:8px}
 header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#fff}h1{font-size:22px;margin:0 0 5px}header p{margin:0;opacity:.85;font-size:11px}
 h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}
-.meta{display:block;margin-top:8px;padding:0 2px 0}
-.meta div{background:transparent;border:0;border-radius:0;padding:0}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}
-.stats div{background:#f4f7f8;border:1px solid #d9e2e7;border-radius:6px;padding:10px}
-.k{font-size:9px;color:#657783;text-transform:uppercase;font-weight:bold;letter-spacing:.5px}.v{font-size:15px;color:#17354b;font-weight:bold;margin-top:4px}
-.meta .v{font-size:13px;color:#344b59;font-weight:600;margin:0;line-height:1.5}
+.meta{display:block;width:100%;text-align:left;margin-top:8px;padding:0 2px 0}
+.meta div{display:block;text-align:left;background:transparent;border:0;border-radius:0;padding:0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;row-gap:2px;margin-top:8px;border:0}
+.stat-column{min-width:0;border:1px solid #dfe6ea;border-radius:6px;padding:2px 9px;background:#fff}
+.stat-column>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:7px 2px;border-bottom:1px solid #e8edf0}
+.stat-column>div:last-child{border-bottom:0}
+.hydrograph-title{margin:12px 0 4px;text-align:left;border:0;padding:0}
+@media(max-width:650px){.stats{grid-template-columns:1fr}}
+.stat-column>div{background:transparent;border-radius:0}
+.k{font-size:9px;color:#84919a;text-transform:uppercase;font-weight:400;letter-spacing:.5px}.v{font-size:15px;color:#17354b;font-weight:bold;margin-top:0;text-align:right}
+.meta .v{font-size:13px;color:#344b59;font-weight:600;margin:0;line-height:1.5;text-align:left!important}
 .meta div:first-child .v{font-size:16px;color:#17354b;font-weight:700}
 .chart{width:100%;border:1px solid #e1e7eb;border-radius:6px;margin-top:0}
 .export-legend{display:flex;flex-wrap:wrap;gap:10px 18px;margin:7px 2px 12px;color:#52636e;font-size:10px}
@@ -1564,26 +1862,30 @@ h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7
 .note{font-size:10px;color:#657783;line-height:1.5}.actions{display:flex;gap:8px;justify-content:flex-end;margin:0 0 12px}
 button{padding:9px 13px;background:#17354b;color:white;border:0;border-radius:5px;font-weight:bold;cursor:pointer}
 @media print{body{background:#fff}.sheet{margin:0;max-width:none;box-shadow:none;padding:12mm}.actions{display:none}}
-@media(max-width:650px){.sheet{margin:0;padding:15px}.stats{grid-template-columns:1fr 1fr}header{align-items:flex-start}header img{width:48px;height:48px}}
+@media(max-width:650px){.sheet{margin:0;padding:15px}.stat-column>div{gap:10px;padding:8px 2px}.stat-column{padding:2px 7px}.v{font-size:14px}header{align-items:flex-start}header img{width:48px;height:48px}}
 </style></head><body><div class="sheet">
 <header><img src="${logo}" alt="BCRAGD seal"><div><h1>Stream Gage Monitoring Summary</h1><p>BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</p><p>Prepared ${fmtDate(Date.now())}</p></div></header>
 <div class="meta">
 <div><div class="v">${selectedGage.gage_name || selectedGage.gage_id}</div><div class="note">${escapeHtml(selectedGage.provider || "Provider not reported")} ${escapeHtml(selectedGage.gage_id || "")}</div></div>
 </div>
-<h2 style="margin-top:10px">Hydrograph</h2><img class="chart" src="${chartData}" alt="Selected hydrograph">
+<img class="chart" src="${chartData}" alt="Selected hydrograph">
 ${reportLegend}
+${dischargeReportSection}
+${stageStatsReportTitle}
 <div class="stats">
+<div class="stat-column">
 <div><div class="k">Observations</div><div class="v">${observations.length.toLocaleString()}</div></div>
 <div><div class="k">Minimum Stage</div><div class="v">${fmtNumber(min)} ${unit}</div></div>
 <div><div class="k">Maximum Stage</div><div class="v">${fmtNumber(max)} ${unit}</div></div>
+</div>
+<div class="stat-column">
 <div><div class="k">Mean Stage</div><div class="v">${fmtNumber(mean)} ${unit}</div></div>
 <div><div class="k">Stage Range</div><div class="v">${fmtNumber(max-min)} ${unit}</div></div>
 <div><div class="k">Data Status</div><div class="v">${selectedGage.data_status || "Not reported"}</div></div>
 </div>
-<h2>Data Notes</h2><p>${$("qcChip").textContent || "Not reported"}</p>
-<p>${$("qcMessage").textContent || "No additional QA/QC message is displayed."}</p>
+</div>
+${dischargeStatsReportSection}
 <p class="note">Data are provisional and are provided for informational purposes. Flood-stage categories and thresholds are site-specific. This summary is not an official flood warning, forecast, or road-closure determination.</p>
-<p class="note">Source: BCRAGD public stream monitoring services. Summary statistics are calculated from ${observations.length.toLocaleString()} selected-gage observations; individual observation records are not included in this report.</p>
 </div></body></html>`;
     downloadBlob(new Blob([report],{type:"text/html;charset=utf-8"}),
       safeFilename(selectedGage.gage_name)+"-BCRAGD-summary-report.html");
