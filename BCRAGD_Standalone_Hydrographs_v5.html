@@ -447,6 +447,8 @@
   let customStartDate = "";
   let customEndDate = "";
   let observations = [];
+  let acceptedStageObservations = [];
+  let flaggedStageObservations = [];
   let dischargeObservations = [];
   let dischargeShown = false;
   let dischargeRequestId = 0;
@@ -848,8 +850,19 @@
     return Array.from(selected.entries()).sort((a,b) => a[0]-b[0]).map(entry => entry[1]);
   }
 
-  // Detect missing reporting intervals from the observed cadence.
-  // The median interval is resistant to occasional delayed observations.
+  // Historical QA/QC is evaluated independently from data availability.
+  // Blank statuses are retained for legacy/non-QAQC records. Explicitly
+  // flagged statuses are preserved in exports but excluded from the accepted
+  // stage line and stage statistics.
+  function isAcceptedStageObservation(row) {
+    const status = String(row && row.qc_status || "").trim().toLowerCase();
+    return !["review", "unknown", "fail", "failed", "reject", "rejected", "invalid"].includes(status);
+  }
+
+  // Detect sustained interruptions, not isolated missed readings.
+  // For a 15-minute cadence, a gap must exceed 45 minutes before it is
+  // shaded or used to break the plotted line. A single missed reading
+  // (a 30-minute timestamp difference) remains visually continuous.
   function getObservationGaps(rows) {
     if (!Array.isArray(rows) || rows.length < 3) return [];
 
@@ -862,7 +875,7 @@
 
     intervals.sort((a, b) => a - b);
     const typicalInterval = intervals[Math.floor((intervals.length - 1) / 2)];
-    const gapThreshold = typicalInterval * 1.8;
+    const gapThreshold = typicalInterval * 3;
     const gaps = [];
 
     for (let i = 1; i < rows.length; i++) {
@@ -1197,10 +1210,13 @@
   function renderChart(rows) {
     observations = rows;
     const allRows = rows;
+    acceptedStageObservations = allRows.filter(isAcceptedStageObservation);
+    flaggedStageObservations = allRows.filter(row => !isAcceptedStageObservation(row));
     const unavailableGaps = getObservationGaps(allRows);
     const comparisonGaps = getObservationGaps(comparisonObservations);
-    rows = downsampleObservations(rows);
-    const compareRows = downsampleObservations(comparisonObservations);
+    rows = downsampleObservations(acceptedStageObservations);
+    const acceptedComparisonRows = comparisonObservations.filter(isAcceptedStageObservation);
+    const compareRows = downsampleObservations(acceptedComparisonRows);
     const svg = $("chart");
     const slider = $("chartSlider");
     const sliderReadout = $("sliderReadout");
@@ -1247,18 +1263,20 @@
     if (!rows.length) {
       slider.disabled = true;
       slider.min = "0"; slider.max = "0"; slider.value = "0";
-      sliderReadout.textContent = "No observations to inspect";
+      sliderReadout.textContent = "No accepted observations to inspect";
       $("rangeMin").textContent = "—"; $("rangeMax").textContent = "—"; $("rangeValue").textContent = "—";
-      let emptyText = "No stage observations found for this period.";
-      if (comparisonGage && compareRows.length) emptyText += " Comparison gage observations are available, but the selected gage has no observations.";
+      let emptyText = allRows.length
+        ? "Stage observations were returned, but all are flagged Review/Unknown and excluded from the accepted hydrograph."
+        : "No stage observations found for this period.";
+      if (comparisonGage && compareRows.length) emptyText += " Comparison gage observations are available.";
       svg.innerHTML = `<text x="450" y="145" text-anchor="middle" class="axis-label">${emptyText}</text>`;
-      $("pointCount").textContent = "0 selected-gage observations";
+      $("pointCount").textContent = allRows.length.toLocaleString() + " source observations • " + flaggedStageObservations.length.toLocaleString() + " flagged; none plotted";
       return;
     }
     const xs = rows.map(r => Number(r.obs_time));
     const ys = rows.map(r => Number(r.stage));
     const compareYs = compareRows.map(r => Number(r.stage)).filter(Number.isFinite);
-    const fullStageValues = allRows.map(r => Number(r.stage)).filter(Number.isFinite);
+    const fullStageValues = acceptedStageObservations.map(r => Number(r.stage)).filter(Number.isFinite);
     const minStage = Math.min(...fullStageValues);
     const maxStage = Math.max(...fullStageValues);
     const combinedMin = compareYs.length ? Math.min(minStage, ...compareYs) : minStage;
@@ -1369,9 +1387,11 @@
     out += `<circle id="hoverDot" class="hover-dot" cx="0" cy="0" r="5" visibility="hidden"/>`;
     out += `<circle id="compareHoverDot" cx="0" cy="0" r="5" fill="var(--compare)" stroke="white" stroke-width="2" visibility="hidden"/>`;
     svg.innerHTML=out;
-    $("pointCount").textContent = allRows.length.toLocaleString() + " selected-gage observations" +
-      (rows.length < allRows.length ? " • " + rows.length.toLocaleString() + " plotted points (downsampled)" : "") +
-      (comparisonGage ? " • " + comparisonObservations.length.toLocaleString() + " comparison observations" : "") +
+    $("pointCount").textContent = allRows.length.toLocaleString() + " source observations" +
+      " • " + acceptedStageObservations.length.toLocaleString() + " accepted for plotting" +
+      (flaggedStageObservations.length ? " • " + flaggedStageObservations.length.toLocaleString() + " flagged (excluded from line/statistics)" : "") +
+      (rows.length < acceptedStageObservations.length ? " • " + rows.length.toLocaleString() + " plotted points (downsampled)" : "") +
+      (comparisonGage ? " • " + acceptedComparisonRows.length.toLocaleString() + " accepted comparison observations" : "") +
       (customRange ? " • Custom date range" : "");
     const hoverLine=svg.querySelector("#hoverLine");
     const hoverDot=svg.querySelector("#hoverDot");
@@ -1799,10 +1819,12 @@
     if (!selectedGage || !observations.length) {
       showMessage("Load a gage and at least one observation before creating the summary report.",true); return;
     }
-    const values=observations.map(r=>Number(r.stage)).filter(Number.isFinite);
+    const reportStageRows = acceptedStageObservations;
+    if (!reportStageRows.length) { showMessage("No accepted stage observations are available for the summary report.",true); return; }
+    const values=reportStageRows.map(r=>Number(r.stage)).filter(Number.isFinite);
     const min=Math.min(...values), max=Math.max(...values);
     const mean=values.reduce((a,b)=>a+b,0)/values.length;
-    const unit=observations.find(r=>r.stage_unit)?.stage_unit || selectedGage.stage_unit || "ft";
+    const unit=reportStageRows.find(r=>r.stage_unit)?.stage_unit || selectedGage.stage_unit || "ft";
     const includeDischarge = dischargeShown && DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id)) && dischargeObservations.length > 0;
     let dischargeReportSection = "";
     let dischargeStatsReportSection = "";
@@ -1822,7 +1844,6 @@
         dischargeStatsReportSection = `<h2>Discharge Statistics</h2><div class="stats discharge-stats"><div class="stat-column"><div><div class="k">Observations</div><div class="v">${dischargeObservations.length.toLocaleString()}</div></div><div><div class="k">Minimum Discharge</div><div class="v">${fmtNumber(dMin)} CFS</div></div><div><div class="k">Maximum Discharge</div><div class="v">${fmtNumber(dMax)} CFS</div></div></div><div class="stat-column"><div><div class="k">Mean Discharge</div><div class="v">${fmtNumber(dMean)} CFS</div></div><div><div class="k">Discharge Range</div><div class="v">${fmtNumber(dMax-dMin)} CFS</div></div></div></div>`;
       }
     }
-    const stageStatsReportTitle = includeDischarge ? "<h2>Stage Statistics</h2>" : "";
     const visibleLegendItems = getVisibleLegendItems();
     const reportLegend = legendHtml(visibleLegendItems);
     const reportChart = $("chart").cloneNode(true);
@@ -1871,10 +1892,9 @@ button{padding:9px 13px;background:#17354b;color:white;border:0;border-radius:5p
 <img class="chart" src="${chartData}" alt="Selected hydrograph">
 ${reportLegend}
 ${dischargeReportSection}
-${stageStatsReportTitle}
 <div class="stats">
 <div class="stat-column">
-<div><div class="k">Observations</div><div class="v">${observations.length.toLocaleString()}</div></div>
+<div><div class="k">Accepted Stage Observations</div><div class="v">${reportStageRows.length.toLocaleString()}</div></div>
 <div><div class="k">Minimum Stage</div><div class="v">${fmtNumber(min)} ${unit}</div></div>
 <div><div class="k">Maximum Stage</div><div class="v">${fmtNumber(max)} ${unit}</div></div>
 </div>
@@ -1885,7 +1905,10 @@ ${stageStatsReportTitle}
 </div>
 </div>
 ${dischargeStatsReportSection}
+<h2>Data Notes</h2><p>${$("qcChip").textContent || "Not reported"}</p>
+<p>${$("qcMessage").textContent || "No additional QA/QC message is displayed."}</p>
 <p class="note">Data are provisional and are provided for informational purposes. Flood-stage categories and thresholds are site-specific. This summary is not an official flood warning, forecast, or road-closure determination.</p>
+<p class="note">Source: BCRAGD public stream monitoring services. Stage statistics are calculated from ${reportStageRows.length.toLocaleString()} accepted observations. ${flaggedStageObservations.length.toLocaleString()} observations with Review/Unknown or other explicitly flagged QA/QC statuses were excluded from the plotted stage line and statistics. All source observations, including flagged records, remain available in the Observation CSV export.</p>
 </div></body></html>`;
     downloadBlob(new Blob([report],{type:"text/html;charset=utf-8"}),
       safeFilename(selectedGage.gage_name)+"-BCRAGD-summary-report.html");
