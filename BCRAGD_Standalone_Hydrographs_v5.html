@@ -502,6 +502,24 @@
   }
   function escSql(value) { return String(value).replace(/'/g, "''"); }
 
+  // USGS history records may store the station ID either as the bare site
+  // number (08178980) or with the provider prefix (USGS-08178980).
+  // Query both forms, while retaining the gage layer's original ID for display.
+  function normalizeUsgsGageId(value) {
+    const id = String(value ?? "").trim();
+    return id.toUpperCase().startsWith("USGS-") ? id.slice(5) : id;
+  }
+
+  function usgsGageIdWhere(idField, gageId) {
+    const bareId = normalizeUsgsGageId(gageId);
+    const ids = [bareId, "USGS-" + bareId];
+    return idField + " IN (" + ids.map(id => "'" + escSql(id) + "'").join(",") + ")";
+  }
+
+  function isDischargeGage(gageId) {
+    return DISCHARGE_GAGE_IDS.has(normalizeUsgsGageId(gageId));
+  }
+
   async function queryFeatures(url, params) {
     const all = [];
     let offset = 0;
@@ -583,7 +601,7 @@
     });
     const requestedGageId = new URLSearchParams(window.location.search).get("gage_id");
     const requestedGage = requestedGageId
-      ? gages.find(g => String(g.gage_id).trim() === requestedGageId.trim())
+      ? gages.find(g => normalizeUsgsGageId(g.gage_id) === normalizeUsgsGageId(requestedGageId))
       : null;
     selectedGage = requestedGage || gages[0];
     select.disabled = false;
@@ -642,7 +660,7 @@
       startMs = endMs - hours * 60 * 60 * 1000;
     }
 
-    const baseWhere = "gage_id = '" + escSql(gageId) + "'";
+    const baseWhere = usgsGageIdWhere("gage_id", gageId);
     const fields = "OBJECTID,gage_id,gage_name,provider,obs_time,stage,stage_unit,qc_status,qc_flags,qc_message,qc_timestamp,qc_version";
     const rangeDays = (endMs - startMs) / 86400000;
     const chunkMs = rangeDays > LONG_RANGE_DAYS ? LONG_RANGE_DAYS * 86400000 : endMs - startMs;
@@ -670,7 +688,7 @@
   }
 
   async function loadDischargeObservations(gageId, hours, dateRange=null) {
-    if (!DISCHARGE_GAGE_IDS.has(String(gageId))) return [];
+    if (!isDischargeGage(gageId)) return [];
     let startMs, endMs;
     if (dateRange && dateRange.start && dateRange.end) {
       startMs = new Date(dateRange.start + "T00:00:00").getTime();
@@ -682,7 +700,7 @@
       startMs = endMs - hours * 60 * 60 * 1000;
     }
 
-    const baseWhere = "gage_id = '" + escSql(gageId) + "' AND discharge IS NOT NULL";
+    const baseWhere = usgsGageIdWhere("gage_id", gageId) + " AND discharge IS NOT NULL";
     const rangeDays = (endMs - startMs) / 86400000;
     const chunkMs = rangeDays > LONG_RANGE_DAYS ? LONG_RANGE_DAYS * 86400000 : endMs - startMs;
     const chunks = [];
@@ -802,7 +820,7 @@
   }
 
   async function refreshDischarge() {
-    if (!dischargeShown || !selectedGage || !DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id))) return;
+    if (!dischargeShown || !selectedGage || !isDischargeGage(selectedGage.gage_id)) return;
     const requestId = ++dischargeRequestId;
     $("dischargeNote").textContent = "Loading discharge observations…";
     try {
@@ -910,7 +928,7 @@
   async function queryHistoricalQcRecord(tableUrl, idField, idValue, status, hours) {
     const start = new Date(Date.now() - hours * 60 * 60 * 1000);
     const sqlDate = start.toISOString().slice(0,19).replace("T"," ");
-    const where = idField + " = " + (idField === "station_id" ? Number(idValue) : "'" + escSql(idValue) + "'") +
+    const where = (idField === "gage_id" ? usgsGageIdWhere(idField, idValue) : idField + " = " + (idField === "station_id" ? Number(idValue) : "'" + escSql(idValue) + "'")) +
       " AND qc_status = '" + status + "' AND obs_time >= TIMESTAMP '" + sqlDate + "'";
     const params = new URLSearchParams({
       f:"json", where,
@@ -1087,7 +1105,7 @@
   }
 
   function updateGageDetails(g) {
-    const dischargeEligible = DISCHARGE_GAGE_IDS.has(String(g.gage_id));
+    const dischargeEligible = isDischargeGage(g.gage_id);
     const dischargeButton = $("dischargeToggle");
     dischargeButton.hidden = !dischargeEligible;
     if (!dischargeEligible) {
@@ -1508,7 +1526,7 @@
     $("refreshNote").textContent="Updating…";
     try {
       const freshGages = await queryFeatures(GAGE_LAYER, {
-        where:"gage_id = '" + escSql(selectedGage.gage_id) + "'",
+        where:usgsGageIdWhere("gage_id", selectedGage.gage_id),
         outFields:"*",
         returnGeometry:"false"
       });
@@ -1591,7 +1609,7 @@
   $("removeCompareGage").addEventListener("click", clearComparison);
 
   $("dischargeToggle").addEventListener("click", async ()=>{
-    if (!selectedGage || !DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id))) return;
+    if (!selectedGage || !isDischargeGage(selectedGage.gage_id)) return;
     dischargeShown = !dischargeShown;
     $("dischargePanel").hidden = !dischargeShown;
     $("dischargeToggle").textContent = dischargeShown ? "Hide Discharge" : "Show Discharge";
@@ -1777,7 +1795,7 @@
 
   function exportObservationCsv() {
     if (!observations.length) { showMessage("There are no observations in the selected range to export.",true); return; }
-    const includeDischarge = DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id));
+    const includeDischarge = isDischargeGage(selectedGage.gage_id);
     const dischargeByMinute = new Map();
     if (includeDischarge) {
       dischargeObservations.forEach(r => {
@@ -1825,7 +1843,7 @@
     const min=Math.min(...values), max=Math.max(...values);
     const mean=values.reduce((a,b)=>a+b,0)/values.length;
     const unit=reportStageRows.find(r=>r.stage_unit)?.stage_unit || selectedGage.stage_unit || "ft";
-    const includeDischarge = dischargeShown && DISCHARGE_GAGE_IDS.has(String(selectedGage.gage_id)) && dischargeObservations.length > 0;
+    const includeDischarge = dischargeShown && isDischargeGage(selectedGage.gage_id) && dischargeObservations.length > 0;
     let dischargeReportSection = "";
     let dischargeStatsReportSection = "";
     if (includeDischarge) {
@@ -1905,10 +1923,8 @@ ${dischargeReportSection}
 </div>
 </div>
 ${dischargeStatsReportSection}
-<h2>Data Notes</h2><p>${$("qcChip").textContent || "Not reported"}</p>
-<p>${$("qcMessage").textContent || "No additional QA/QC message is displayed."}</p>
 <p class="note">Data are provisional and are provided for informational purposes. Flood-stage categories and thresholds are site-specific. This summary is not an official flood warning, forecast, or road-closure determination.</p>
-<p class="note">Source: BCRAGD public stream monitoring services. Stage statistics are calculated from ${reportStageRows.length.toLocaleString()} accepted observations. ${flaggedStageObservations.length.toLocaleString()} observations with Review/Unknown or other explicitly flagged QA/QC statuses were excluded from the plotted stage line and statistics. All source observations, including flagged records, remain available in the Observation CSV export.</p>
+<p class="note">Source: BCRAGD public stream monitoring services.</p>
 </div></body></html>`;
     downloadBlob(new Blob([report],{type:"text/html;charset=utf-8"}),
       safeFilename(selectedGage.gage_name)+"-BCRAGD-summary-report.html");
