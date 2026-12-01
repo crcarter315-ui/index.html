@@ -248,6 +248,44 @@ h2 {
 }
 
 
+.statistics-table {
+  width:100%;
+  border-collapse:collapse;
+  margin:10px 0 2px;
+  font-size:12px;
+}
+
+.statistics-table th {
+  color:#536570;
+  text-align:left;
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:.45px;
+  font-weight:700;
+  padding:9px 10px;
+  border-bottom:1px solid var(--line);
+}
+
+.statistics-table th:last-child,
+.statistics-table td:last-child {
+  text-align:right;
+}
+
+.statistics-table td {
+  padding:9px 10px;
+  border-bottom:1px solid #e3e9ec;
+}
+
+.statistics-table td:last-child {
+  color:var(--navy);
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+
+.statistics-table tbody tr:last-child td {
+  border-bottom:0;
+}
+
 .range-stats {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
@@ -519,9 +557,6 @@ h2 {
   .toolbar > div:nth-child(2) { width:100%; }
   .refresh-note { padding-bottom:0; }
   .chart-svg { height:250px; }
-  .range-stats { gap:6px; }
-  .range-stat { padding:6px 7px; }
-  .range-stat-value { font-size:14px; }
   .info-grid { gap:12px; }
 }
 </style>
@@ -721,10 +756,6 @@ h2 {
         ✓ All configured QA/QC checks passed
       </span>
       <div class="qc-observation" id="qcObservation" hidden></div>
-    </div>
-
-  </section>
-
     </div>
 
   </section>
@@ -1083,7 +1114,7 @@ function updateStationDetails(station) {
     station.Provider || station.provider || "Provider unavailable";
 
   $("stationIdentifier").textContent =
-    "Station ID: " + (station.station_id ?? "—");
+    "Station: " + (station.display_id || station.station_id || "—");
 
   $("stationCounty").textContent =
     "County: " + (station.county || "—");
@@ -1893,7 +1924,7 @@ function exportChartPng(svgId, title, filename) {
     ctx.fillStyle = "#17354b"; ctx.font = "bold 28px Arial";
     ctx.fillText(title, 50, 48);
     ctx.fillStyle = "#657783"; ctx.font = "16px Arial";
-    ctx.fillText((selectedStation?.station_name || "Rain Gauge") + " · " + (selectedStation?.provider || selectedStation?.Provider || "Provider unavailable") + " · " + (selectedStation?.station_id ?? ""), 50, 76);
+    ctx.fillText((selectedStation?.station_name || "Rain Gauge") + " · " + (selectedStation?.provider || selectedStation?.Provider || "Provider unavailable") + " · " + (selectedStation?.display_id || selectedStation?.station_id || ""), 50, 76);
     ctx.drawImage(img, 0, 100, 1800, 560);
     URL.revokeObjectURL(url);
     canvas.toBlob(blob => {
@@ -1929,7 +1960,6 @@ function exportBrandedReport() {
   }
   const total = observations.reduce((sum,r) => sum + Number(r.rainfall_inches), 0);
   const maximum = observations.reduce((max,r) => Math.max(max, Number(r.rainfall_inches)), 0);
-  const reportRain = value => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "Not reported" : Number(value).toFixed(2) + " in";
   const logo = "https://bcragd1.maps.arcgis.com/sharing/rest/content/items/ab8c83d2fa3e4425b63dc759ff7227b0/data";
   const chartDataUri = svgId => {
     const clone = $(svgId).cloneNode(true);
@@ -1942,7 +1972,62 @@ function exportBrandedReport() {
   };
   const observationChartImage = chartDataUri("rainChart");
   const cumulativeChartImage = chartDataUri("cumulativeChart");
-  const report = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BCRAGD Rainfall Summary — ${escapeHtml(selectedStation.station_name || selectedStation.station_id)}</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#20313d;font:13px Arial,sans-serif}.sheet{max-width:1000px;margin:24px auto;background:#fff;padding:28px 34px;box-shadow:0 2px 14px #0001}header{display:flex;align-items:center;gap:18px;background:#17354b;color:#fff;padding:18px 20px;border-radius:8px}header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#fff}h1{font-size:22px;margin:0 0 5px}header p{margin:0;opacity:.85;font-size:11px}h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}.meta{margin-top:10px;color:#657783;font-size:11px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}.stats div{background:#f4f7f8;border:1px solid #d9e2e7;border-radius:6px;padding:10px}.k{font-size:9px;color:#657783;text-transform:uppercase;font-weight:bold;letter-spacing:.5px}.v{font-size:15px;color:#17354b;font-weight:bold;margin-top:4px}.note{font-size:10px;color:#657783;line-height:1.5}.chart{display:block;width:100%;border:1px solid #e1e7eb;border-radius:6px;margin:8px 0 16px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;box-shadow:none;padding:12mm}}@media(max-width:650px){.sheet{margin:0;padding:15px}.stats{grid-template-columns:1fr 1fr}header{align-items:flex-start}header img{width:48px;height:48px}}</style></head><body><div class="sheet"><header><img src="${logo}" alt="BCRAGD seal"><div><h1>Rainfall Monitoring Summary</h1><p>BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</p><p>Prepared ${fmtDate(Date.now())}</p></div></header><div class="meta"><strong>${escapeHtml(selectedStation.station_name || "Rain Gauge")}</strong><br>${escapeHtml(selectedStation.provider || selectedStation.Provider || "Provider not reported")} · Station ${escapeHtml(selectedStation.station_id)} · ${escapeHtml(selectedStation.county || "County not reported")}</div><h2>Rainfall Observations</h2><img class="chart" src="${observationChartImage}" alt="Individual rainfall observations"><h2>Cumulative Rainfall</h2><img class="chart" src="${cumulativeChartImage}" alt="Cumulative rainfall"><h2>Selected Period Statistics</h2><div class="stats"><div><div class="k">Observations</div><div class="v">${observations.length.toLocaleString()}</div></div><div><div class="k">Total Rainfall</div><div class="v">${total.toFixed(2)} in</div></div><div><div class="k">Maximum Interval</div><div class="v">${maximum.toFixed(2)} in</div></div><div><div class="k">1 Hour Rainfall</div><div class="v">${reportRain(selectedStation.rain_1hr)}</div></div><div><div class="k">24 Hour Rainfall</div><div class="v">${reportRain(selectedStation.rain_24hr)}</div></div><div><div class="k">7 Day Rainfall</div><div class="v">${reportRain(selectedStation.rain_7day)}</div></div></div><h2>Data Notes</h2><p>${escapeHtml($("qcChip").textContent || "QA/QC status not reported")}</p><p>${escapeHtml($("qcObservation").textContent || "No flagged observation reported.")}</p><p class="note">Rainfall observations and summary statistics are provisional and are provided for informational purposes. The cumulative chart represents the sum of observations returned for the selected period and may be incomplete when the selected period exceeds the historical retention window.</p><p class="note">Source: BCRAGD public rainfall monitoring services.</p></div></body></html>`;
+  const report = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BCRAGD Rainfall Summary — ${escapeHtml(selectedStation.station_name || selectedStation.station_id)}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f4;color:#20313d;font:13px Arial,sans-serif}
+.sheet{max-width:1000px;margin:24px auto;background:#fff;padding:28px 34px;box-shadow:0 2px 14px #0001}
+header{display:flex;align-items:center;gap:18px;background:#17354b;color:#fff;padding:18px 20px;border-radius:8px}
+header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#fff}
+h1{font-size:22px;margin:0 0 5px}
+header p{margin:0;opacity:.85;font-size:11px}
+h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}
+.meta{margin-top:10px;color:#657783;font-size:11px;line-height:1.6}
+.chart{display:block;width:100%;border:1px solid #e1e7eb;border-radius:6px;margin:8px 0 16px}
+.statistics-table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:12px}
+.statistics-table td{padding:9px 12px;border-bottom:1px solid #e3e9ec}
+.statistics-table td:last-child{font-weight:700;color:#17354b;text-align:right;font-variant-numeric:tabular-nums}
+.statistics-table tr:last-child td{border-bottom:1px solid #d9e2e7}
+.note{font-size:10px;color:#657783;line-height:1.5;margin-top:18px}
+@media print{body{background:#fff}.sheet{margin:0;max-width:none;box-shadow:none;padding:12mm}}
+@media(max-width:650px){.sheet{margin:0;padding:15px}header{align-items:flex-start}header img{width:48px;height:48px}.statistics-table td{padding:8px}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+  <img src="${logo}" alt="BCRAGD seal">
+  <div>
+    <h1>Rainfall Monitoring Summary</h1>
+    <p>BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</p>
+    <p>Prepared ${fmtDate(Date.now())}</p>
+  </div>
+</header>
+<div class="meta">
+  <strong>${escapeHtml(selectedStation.station_name || "Rain Gauge")}</strong><br>
+  ${escapeHtml(selectedStation.provider || selectedStation.Provider || "Provider not reported")} · Station ${escapeHtml(selectedStation.display_id || selectedStation.station_id || "Not reported")} · ${escapeHtml(selectedStation.county || "County not reported")}
+</div>
+<h2>Rainfall Observations</h2>
+<img class="chart" src="${observationChartImage}" alt="Individual rainfall observations">
+<h2>Cumulative Rainfall</h2>
+<img class="chart" src="${cumulativeChartImage}" alt="Cumulative rainfall">
+<h2>Rainfall Statistics</h2>
+<table class="statistics-table">
+  <tbody>
+    <tr><td>Observations</td><td>${observations.length.toLocaleString()}</td></tr>
+    <tr><td>Total Rainfall</td><td>${total.toFixed(2)} in</td></tr>
+    <tr><td>Maximum Interval</td><td>${maximum.toFixed(2)} in</td></tr>
+  </tbody>
+</table>
+<p class="note">Rainfall observations and summary statistics are provisional and are provided for informational purposes. The cumulative chart represents the sum of observations returned for the selected period and may be incomplete when the selected period exceeds the historical retention window.</p>
+</div>
+</body>
+</html>`;
   downloadBlob(new Blob([report], {type:"text/html;charset=utf-8"}), safeFilename(selectedStation.station_name)+"-BCRAGD-rainfall-summary.html");
 }
 
