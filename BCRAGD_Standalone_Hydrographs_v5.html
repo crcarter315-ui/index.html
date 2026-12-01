@@ -457,6 +457,8 @@
   let rainfallShown = ["1", "true", "yes"].includes(
     String(initialUrlParams.get("rainfall") || "").toLowerCase()
   );
+  let rainfallObservations = [];
+  let rainfallGaugeDisplayName = "";
   let rainfallRequestId = 0;
   let thresholdShown = ["1", "true", "yes"].includes(
     String(initialUrlParams.get("threshold") || "").toLowerCase()
@@ -1067,6 +1069,8 @@
     try {
       const stationId = selectedGage.rain_gauge_id;
       if (stationId === null || stationId === undefined || stationId === "") {
+        rainfallObservations = [];
+        rainfallGaugeDisplayName = "";
         $("rainGaugeName").textContent = "Associated rain gauge is not assigned to this stream gage.";
         $("rainTotal").textContent = "—";
         $("rainPointCount").textContent = "0 observations";
@@ -1083,11 +1087,15 @@
           .catch(err => ({result:null, error:err.message}))
       ]);
       if (requestId !== rainfallRequestId) return;
-      $("rainGaugeName").textContent = "Associated rain gauge: " + (name || "Station " + stationId);
+      rainfallObservations = rows;
+      rainfallGaugeDisplayName = name || "Station " + stationId;
+      $("rainGaugeName").textContent = "Associated rain gauge: " + rainfallGaugeDisplayName;
       renderRainfallChart(rows, periodHours);
       updateHistoricalQcStatus(qcResult.result, qcResult.error, "rainQcChip", "rainQcMessage", "Rainfall");
     } catch (err) {
       if (requestId !== rainfallRequestId) return;
+      rainfallObservations = [];
+      rainfallGaugeDisplayName = "";
       $("rainTotal").textContent = "Unavailable";
       $("rainGaugeName").textContent = "Unable to retrieve associated rain gauge information.";
       $("rainPointCount").textContent = "Rainfall data unavailable";
@@ -1841,7 +1849,6 @@
     if (!reportStageRows.length) { showMessage("No accepted stage observations are available for the summary report.",true); return; }
     const values=reportStageRows.map(r=>Number(r.stage)).filter(Number.isFinite);
     const min=Math.min(...values), max=Math.max(...values);
-    const mean=values.reduce((a,b)=>a+b,0)/values.length;
     const unit=reportStageRows.find(r=>r.stage_unit)?.stage_unit || selectedGage.stage_unit || "ft";
     const includeDischarge = dischargeShown && isDischargeGage(selectedGage.gage_id) && dischargeObservations.length > 0;
     let dischargeReportSection = "";
@@ -1862,6 +1869,62 @@
         dischargeStatsReportSection = `<h2>Discharge Statistics</h2><div class="stats discharge-stats"><div class="stat-column"><div><div class="k">Observations</div><div class="v">${dischargeObservations.length.toLocaleString()}</div></div><div><div class="k">Minimum Discharge</div><div class="v">${fmtNumber(dMin)} CFS</div></div><div><div class="k">Maximum Discharge</div><div class="v">${fmtNumber(dMax)} CFS</div></div></div><div class="stat-column"><div><div class="k">Mean Discharge</div><div class="v">${fmtNumber(dMean)} CFS</div></div><div><div class="k">Discharge Range</div><div class="v">${fmtNumber(dMax-dMin)} CFS</div></div></div></div>`;
       }
     }
+    let rainfallReportSection = "";
+    if (rainfallShown) {
+      const rainRows = rainfallObservations;
+      const rainValues = rainRows.map(r => Number(r.rainfall_inches)).filter(Number.isFinite);
+      const rainTotal = rainValues.reduce((sum, value) => sum + value, 0);
+      const rainMaximum = rainValues.length ? Math.max(...rainValues) : null;
+      const rainSvg = $("rainChart").cloneNode(true);
+      rainSvg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      const rainSvgStyle = document.createElementNS("http://www.w3.org/2000/svg", "style");
+      rainSvgStyle.textContent = ".gridline{stroke:#e6ecef;stroke-width:1}.axis-label{fill:#687985;font-size:11px}.rain-bar{fill:#4d9ac2}";
+      rainSvg.insertBefore(rainSvgStyle, rainSvg.firstChild);
+      const rainChartSvg = new XMLSerializer().serializeToString(rainSvg);
+      const rainChartData = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(rainChartSvg)));
+
+      // Build the cumulative rainfall chart using a step line so each recorded
+      // interval remains distinct, matching the rainfall report presentation.
+      const RW=900, RH=230, RL=72, RR=24, RT=18, RB=42;
+      const rPW=RW-RL-RR, rPH=RH-RT-RB;
+      let cumulativeChartData = "";
+      if (rainRows.length) {
+        const rStart = Math.min(...rainRows.map(r => Number(r.obs_time)));
+        const rEndRaw = Math.max(...rainRows.map(r => Number(r.obs_time)));
+        const rEnd = rEndRaw === rStart ? rStart + 60000 : rEndRaw;
+        const cumulative = [];
+        let running = 0;
+        rainRows.forEach(row => { running += Number(row.rainfall_inches); cumulative.push({time:Number(row.obs_time), value:running}); });
+        const cMax = Math.max(running, 0.01);
+        const cx = t => RL + ((t-rStart)/(rEnd-rStart))*rPW;
+        const cy = v => RT + (1-v/(cMax*1.1))*rPH;
+        let cumulativeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${RW} ${RH}" role="img" aria-label="Cumulative rainfall hydrograph">`;
+        cumulativeSvg += `<style>.gridline{stroke:#e6ecef;stroke-width:1}.axis-label{fill:#687985;font:11px Arial,sans-serif}.cumulative-area{fill:#4d9ac2;fill-opacity:.16}.cumulative-line{fill:none;stroke:#287fae;stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}</style>`;
+        for (let i=0;i<=4;i++) {
+          const val=cMax*1.1*i/4, yy=cy(val);
+          cumulativeSvg += `<line class="gridline" x1="${RL}" y1="${yy}" x2="${RW-RR}" y2="${yy}"/><text class="axis-label" x="${RL-9}" y="${yy+4}" text-anchor="end">${val.toFixed(2)}</text>`;
+        }
+        let stepPath=`M${cx(rStart).toFixed(2)},${cy(0).toFixed(2)}`;
+        cumulative.forEach((point,index)=>{
+          const xx=cx(point.time).toFixed(2), yy=cy(point.value).toFixed(2);
+          if (index===0) stepPath += ` L${xx},${cy(0).toFixed(2)} L${xx},${yy}`;
+          else stepPath += ` L${xx},${cy(cumulative[index-1].value).toFixed(2)} L${xx},${yy}`;
+        });
+        const firstX=cx(rStart).toFixed(2), lastX=cx(rEnd).toFixed(2), baseY=cy(0).toFixed(2);
+        cumulativeSvg += `<path class="cumulative-area" d="${stepPath} L${lastX},${baseY} L${firstX},${baseY} Z"/><path class="cumulative-line" d="${stepPath}"/>`;
+        for (let i=0;i<=4;i++) {
+          const t=rStart+(rEnd-rStart)*i/4, xx=cx(t), d=new Date(t);
+          const label=periodHours===24 ? new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",hour:"numeric"}).format(d) : new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",month:"numeric",day:"numeric"}).format(d);
+          cumulativeSvg += `<line class="gridline" x1="${xx}" y1="${RT}" x2="${xx}" y2="${RH-RB}"/><text class="axis-label" x="${xx}" y="${RH-15}" text-anchor="middle">${label}</text>`;
+        }
+        cumulativeSvg += `<text class="axis-label" x="18" y="${RH/2}" text-anchor="middle" transform="rotate(-90 18 ${RH/2})" style="font-size:11px;font-weight:700">Cumulative Rainfall (in)</text></svg>`;
+        cumulativeChartData = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(cumulativeSvg)));
+      } else {
+        const emptySvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 230"><text x="450" y="115" text-anchor="middle" fill="#687985" font-family="Arial" font-size="11">No cumulative rainfall observations are available.</text></svg>`;
+        cumulativeChartData = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(emptySvg)));
+      }
+      rainfallReportSection = `<h2>Rainfall Observations</h2><p class="note">Associated rain gauge: ${escapeHtml(rainfallGaugeDisplayName || "Unavailable")}</p><img class="chart" src="${rainChartData}" alt="Rainfall observations hydrograph"><h2>Cumulative Rainfall</h2><img class="chart" src="${cumulativeChartData}" alt="Cumulative rainfall hydrograph"><h2>Rainfall Statistics</h2><div class="stats rainfall-stats"><div class="stat-column"><div><div class="k">Observations</div><div class="v">${rainRows.length.toLocaleString()}</div></div><div><div class="k">Total Rainfall</div><div class="v">${rainValues.length ? rainTotal.toFixed(2) + " in" : "—"}</div></div><div><div class="k">Maximum Interval</div><div class="v">${rainMaximum === null ? "—" : rainMaximum.toFixed(2) + " in"}</div></div></div></div>`;
+    }
     const visibleLegendItems = getVisibleLegendItems();
     const reportLegend = legendHtml(visibleLegendItems);
     const reportChart = $("chart").cloneNode(true);
@@ -1881,7 +1944,7 @@ header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:
 h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}
 .meta{display:block;width:100%;text-align:left;margin-top:8px;padding:0 2px 0}
 .meta div{display:block;text-align:left;background:transparent;border:0;border-radius:0;padding:0}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;row-gap:2px;margin-top:8px;border:0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;row-gap:2px;margin-top:8px;border:0}.rainfall-stats{grid-template-columns:1fr}
 .stat-column{min-width:0;border:1px solid #dfe6ea;border-radius:6px;padding:2px 9px;background:#fff}
 .stat-column>div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:7px 2px;border-bottom:1px solid #e8edf0}
 .stat-column>div:last-child{border-bottom:0}
@@ -1910,19 +1973,19 @@ button{padding:9px 13px;background:#17354b;color:white;border:0;border-radius:5p
 <img class="chart" src="${chartData}" alt="Selected hydrograph">
 ${reportLegend}
 ${dischargeReportSection}
+<h2>Stage Statistics</h2>
 <div class="stats">
 <div class="stat-column">
-<div><div class="k">Accepted Stage Observations</div><div class="v">${reportStageRows.length.toLocaleString()}</div></div>
 <div><div class="k">Minimum Stage</div><div class="v">${fmtNumber(min)} ${unit}</div></div>
 <div><div class="k">Maximum Stage</div><div class="v">${fmtNumber(max)} ${unit}</div></div>
 </div>
 <div class="stat-column">
-<div><div class="k">Mean Stage</div><div class="v">${fmtNumber(mean)} ${unit}</div></div>
 <div><div class="k">Stage Range</div><div class="v">${fmtNumber(max-min)} ${unit}</div></div>
-<div><div class="k">Data Status</div><div class="v">${selectedGage.data_status || "Not reported"}</div></div>
+<div><div class="k">Stage Observations</div><div class="v">${reportStageRows.length.toLocaleString()}</div></div>
 </div>
 </div>
 ${dischargeStatsReportSection}
+${rainfallReportSection}
 <p class="note">Data are provisional and are provided for informational purposes. Flood-stage categories and thresholds are site-specific. This summary is not an official flood warning, forecast, or road-closure determination.</p>
 <p class="note">Source: BCRAGD public stream monitoring services.</p>
 </div></body></html>`;
