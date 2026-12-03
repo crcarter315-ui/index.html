@@ -432,7 +432,7 @@
   const PAGE_SIZE = 2000;
   const LONG_RANGE_DAYS = 30;
   const MAX_CHART_POINTS = 5000;
-  const DISCHARGE_GAGE_IDS = new Set(["0817887350", "08178880", "08178980", "08197936"]);
+  const DISCHARGE_GAGE_IDS = new Set(["0817887350", "08178880", "08178980", "08197936", "08200977", "08200000", "08201500"]);
   const REFRESH_MS = 5 * 60 * 1000;
 
   const $ = id => document.getElementById(id);
@@ -577,19 +577,33 @@
       returnGeometry:"false",
       orderByFields:"gage_name ASC"
     });
+    // Requested dropdown order. Use exact service gage IDs rather than
+    // name fragments, which can overlap (e.g. Hondo near Tarpley and
+    // Middle Verde near Bandera).
     const displayOrder = [
-      "North Prong", "West Prong", "Patterson", "Ranger", "Tarpley",
-      "Bandera", "Lower Mason Creek", "English Crossing", "Medina Lake",
-      "FM 187", "Mill Creek", "Utopia"
+      "08178861",                 // North Prong
+      "08178871",                 // West Prong
+      "0817887350",               // Patterson
+      "DATASPHERE-RangerCrossing",// Ranger
+      "DATASPHERE-TarpleyCrossing",// Tarpley
+      "08178880",                 // Bandera
+      "OTT-2609",                 // Mason Creek
+      "08178980",                 // English
+      "08179500",                 // Medina Lake
+      "08200977",                 // Middle Verde Creek
+      "08200000",                 // Hondo Creek
+      "08201500",                 // Seco Creek
+      "08197910",                 // Sabinal at FM 187
+      "08197936",                 // Sabinal below Mill Creek
+      "08197970"                  // Utopia
     ];
-    function gageDisplayRank(gage) {
-      const name = String(gage.gage_name || gage.gage_id).toLowerCase();
-      const index = displayOrder.findIndex(label => name.includes(label.toLowerCase()));
-      return index === -1 ? displayOrder.length : index;
-    }
+    const displayRank = new Map(displayOrder.map((id, index) => [id.toLowerCase(), index]));
     gages = rows.filter(g => g.gage_id).sort((a,b) => {
-      const rankDifference = gageDisplayRank(a) - gageDisplayRank(b);
-      if (rankDifference !== 0) return rankDifference;
+      const idA = String(a.gage_id).trim().toLowerCase();
+      const idB = String(b.gage_id).trim().toLowerCase();
+      const rankA = displayRank.has(idA) ? displayRank.get(idA) : displayOrder.length;
+      const rankB = displayRank.has(idB) ? displayRank.get(idB) : displayOrder.length;
+      if (rankA !== rankB) return rankA - rankB;
       return String(a.gage_name || a.gage_id).localeCompare(String(b.gage_name || b.gage_id));
     });
     if (!gages.length) throw new Error("The public gage layer returned no stations.");
