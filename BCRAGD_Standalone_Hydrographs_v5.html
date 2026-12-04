@@ -1906,7 +1906,11 @@
         const dischargeChartSvg = new XMLSerializer().serializeToString(dischargeSvg);
         const dischargeChartData = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(dischargeChartSvg)));
         dischargeReportSection = `<h2>Discharge Hydrograph</h2><img class="chart" src="${dischargeChartData}" alt="Discharge hydrograph">`;
-        dischargeStatsReportSection = `<h2>Discharge Statistics</h2><div class="stats discharge-stats"><div class="stat-column"><div><div class="k">Observations</div><div class="v">${dischargeObservations.length.toLocaleString()}</div></div><div><div class="k">Minimum Discharge</div><div class="v">${fmtNumber(dMin)} CFS</div></div><div><div class="k">Maximum Discharge</div><div class="v">${fmtNumber(dMax)} CFS</div></div></div><div class="stat-column"><div><div class="k">Mean Discharge</div><div class="v">${fmtNumber(dMean)} CFS</div></div><div><div class="k">Discharge Range</div><div class="v">${fmtNumber(dMax-dMin)} CFS</div></div></div></div>`;
+        const primaryGageLabel = escapeHtml(selectedGage.gage_name || selectedGage.gage_id);
+        const dischargeHeading = comparisonGage
+          ? `Discharge Statistics — ${primaryGageLabel}`
+          : "Discharge Statistics";
+        dischargeStatsReportSection = `<h2>${dischargeHeading}</h2><div class="stats"><div class="stat-column"><div><div class="k">Minimum Discharge</div><div class="v">${fmtNumber(dMin)} CFS</div></div><div><div class="k">Maximum Discharge</div><div class="v">${fmtNumber(dMax)} CFS</div></div></div><div class="stat-column"><div><div class="k">Discharge Range</div><div class="v">${fmtNumber(dMax-dMin)} CFS</div></div><div><div class="k">Discharge Observations</div><div class="v">${dischargeValues.length.toLocaleString()}</div></div></div></div>`;
       }
     }
     let rainfallReportSection = "";
@@ -1967,6 +1971,24 @@
     }
     const visibleLegendItems = getVisibleLegendItems();
     const reportLegend = legendHtml(visibleLegendItems);
+    let comparisonStatsReportSection = "";
+    const hasComparisonForReport = !!comparisonGage;
+    if (hasComparisonForReport) {
+      const comparisonStageRows = comparisonObservations.filter(isAcceptedStageObservation);
+      const comparisonValues = comparisonStageRows
+        .map(row => Number(row.stage))
+        .filter(Number.isFinite);
+      const comparisonMin = comparisonValues.length ? Math.min(...comparisonValues) : null;
+      const comparisonMax = comparisonValues.length ? Math.max(...comparisonValues) : null;
+      const comparisonUnit = comparisonStageRows.find(row => row.stage_unit)?.stage_unit ||
+        comparisonGage.stage_unit || "ft";
+      const comparisonName = escapeHtml(comparisonGage.gage_name || comparisonGage.gage_id);
+      const primaryName = escapeHtml(selectedGage.gage_name || selectedGage.gage_id);
+      const comparisonStatsTable = comparisonValues.length
+        ? `<div class="stats"><div class="stat-column"><div><div class="k">Minimum Stage</div><div class="v">${fmtNumber(comparisonMin)} ${escapeHtml(comparisonUnit)}</div></div><div><div class="k">Maximum Stage</div><div class="v">${fmtNumber(comparisonMax)} ${escapeHtml(comparisonUnit)}</div></div></div><div class="stat-column"><div><div class="k">Stage Range</div><div class="v">${fmtNumber(comparisonMax-comparisonMin)} ${escapeHtml(comparisonUnit)}</div></div><div><div class="k">Stage Observations</div><div class="v">${comparisonValues.length.toLocaleString()}</div></div></div></div>`
+        : `<p class="note">No accepted stage observations are available for this comparison gage during the selected period.</p>`;
+      comparisonStatsReportSection = `<h2>Stage Statistics — ${comparisonName}</h2>${comparisonStatsTable}`;
+    }
     const reportChart = $("chart").cloneNode(true);
     reportChart.setAttribute("xmlns","http://www.w3.org/2000/svg");
     const reportSvgStyle = document.createElementNS("http://www.w3.org/2000/svg","style");
@@ -2013,7 +2035,7 @@ button{padding:9px 13px;background:#17354b;color:white;border:0;border-radius:5p
 <img class="chart" src="${chartData}" alt="Selected hydrograph">
 ${reportLegend}
 ${dischargeReportSection}
-<h2>Stage Statistics</h2>
+<h2>${hasComparisonForReport ? `Stage Statistics — ${escapeHtml(selectedGage.gage_name || selectedGage.gage_id)}` : "Stage Statistics"}</h2>
 <div class="stats">
 <div class="stat-column">
 <div><div class="k">Minimum Stage</div><div class="v">${fmtNumber(min)} ${unit}</div></div>
@@ -2025,6 +2047,7 @@ ${dischargeReportSection}
 </div>
 </div>
 ${dischargeStatsReportSection}
+${comparisonStatsReportSection}
 ${rainfallReportSection}
 <p class="note">Data are provisional and are provided for informational purposes. Flood-stage categories and thresholds are site-specific. This summary is not an official flood warning, forecast, or road-closure determination.</p>
 <p class="note">Source: BCRAGD public stream monitoring services.</p>
