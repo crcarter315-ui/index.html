@@ -522,6 +522,33 @@
     return DISCHARGE_GAGE_IDS.has(normalizeUsgsGageId(gageId));
   }
 
+  // Flood-stage overlays are available for Bandera Creek and the two
+  // additional USGS gages whose public gage records contain the same
+  // action/minor/moderate/major flood-stage fields.
+  const FLOOD_STAGE_GAGE_IDS = new Set(["08178880", "08200000", "08201500"]);
+  const FLOOD_STAGE_FIELDS = [
+    "action_level", "minor_flooding", "moderate_flooding", "major_flooding"
+  ];
+  const HONDO_GAGE_ID = "08200000";
+
+  function isHondoFloodStageGage(gage) {
+    return !!gage && normalizeUsgsGageId(gage.gage_id) === HONDO_GAGE_ID;
+  }
+
+  function hasValidFloodStages(gage) {
+    if (!gage || !FLOOD_STAGE_GAGE_IDS.has(normalizeUsgsGageId(gage.gage_id))) return false;
+    // Hondo Creek reports Action and Minor at the same elevation. Treat
+    // Minor Flooding as its first threshold and do not require Action Level.
+    const fields = isHondoFloodStageGage(gage)
+      ? ["minor_flooding", "moderate_flooding", "major_flooding"]
+      : FLOOD_STAGE_FIELDS;
+    const values = fields.map(field => gage[field]);
+    if (!values.every(value => value !== null && value !== undefined &&
+        value !== "" && Number.isFinite(Number(value)))) return false;
+    const numeric = values.map(Number);
+    return numeric.every((value, index) => index === 0 || numeric[index - 1] < value);
+  }
+
   async function queryFeatures(url, params) {
     const all = [];
     let offset = 0;
@@ -1168,15 +1195,13 @@
     bankfullButton.setAttribute("aria-label", bankfullValue ?
       (bankfullShown ? "Hide Bank Full Estimate" : "Show Bank Full Estimate") :
       "Bank Full Estimate not yet available for this gage");
-    const isBanderaGage = String(g.gage_name || "").toLowerCase().includes("bandera") &&
-      ["action_level","minor_flooding","moderate_flooding","major_flooding"].some(field =>
-        g[field] !== null && g[field] !== undefined && g[field] !== "" && Number.isFinite(Number(g[field])));
+    const supportsFloodStages = hasValidFloodStages(g);
     const floodButton = $("floodStagesToggle");
-    floodButton.hidden = !isBanderaGage;
-    if (!isBanderaGage) floodStagesShown = false;
+    floodButton.hidden = !supportsFloodStages;
+    if (!supportsFloodStages) floodStagesShown = false;
     floodButton.textContent = floodStagesShown ? "Hide Flood Stages" : "Show Flood Stages";
-    floodButton.classList.toggle("active", isBanderaGage && floodStagesShown);
-    floodButton.setAttribute("aria-pressed", isBanderaGage && floodStagesShown ? "true" : "false");
+    floodButton.classList.toggle("active", supportsFloodStages && floodStagesShown);
+    floodButton.setAttribute("aria-pressed", supportsFloodStages && floodStagesShown ? "true" : "false");
     const status = String(g.data_status || "").toLowerCase();
     const dataKind = status.includes("current") ? "current" :
                      status.includes("delay") ? "delayed" :
@@ -1267,31 +1292,28 @@
     $("comparisonLegendName").textContent = comparisonGage ? (comparisonGage.gage_name || "Comparison gage") : "Comparison gage";
     $("chartLegend").style.display = rows.length ? "flex" : "none";
     $("unavailableLegend").hidden = !(rows.length && unavailableGaps.length);
-    const gageNameLower = String(selectedGage && selectedGage.gage_name || "").toLowerCase();
-    const isBanderaGage = gageNameLower.includes("bandera");
-    const floodFields = [
-      ["action_level","actionLegend"],["minor_flooding","minorLegend"],
-      ["moderate_flooding","moderateLegend"],["major_flooding","majorLegend"]
-    ];
-    const floodValuesValid = selectedGage && ["action_level","minor_flooding","moderate_flooding","major_flooding"]
-      .every(field => selectedGage[field] !== null && selectedGage[field] !== undefined &&
-        selectedGage[field] !== "" && Number.isFinite(Number(selectedGage[field]))) &&
-      Number(selectedGage.action_level) < Number(selectedGage.minor_flooding) &&
-      Number(selectedGage.minor_flooding) < Number(selectedGage.moderate_flooding) &&
-      Number(selectedGage.moderate_flooding) < Number(selectedGage.major_flooding);
+    const supportsFloodStages = hasValidFloodStages(selectedGage);
+    const floodFields = isHondoFloodStageGage(selectedGage)
+      ? [["minor_flooding","minorLegend"],["moderate_flooding","moderateLegend"],["major_flooding","majorLegend"]]
+      : [["action_level","actionLegend"],["minor_flooding","minorLegend"],
+         ["moderate_flooding","moderateLegend"],["major_flooding","majorLegend"]];
+    const floodValuesValid = supportsFloodStages;
     const legendUnit = selectedGage?.stage_unit || "ft";
-    const floodLabels = [
-      ["Action Level","action_level"],["Minor Flooding","minor_flooding"],
-      ["Moderate Flooding","moderate_flooding"],["Major Flooding","major_flooding"]
-    ];
-    floodFields.forEach(([field,legendId], index) => {
+    const floodLabelByField = {
+      action_level: "Action Level", minor_flooding: "Minor Flooding",
+      moderate_flooding: "Moderate Flooding", major_flooding: "Major Flooding"
+    };
+    // Always clear Action from the legend for Hondo, where it duplicates Minor.
+    $("actionLegend").hidden = isHondoFloodStageGage(selectedGage) ||
+      !(rows.length && supportsFloodStages && floodStagesShown);
+    floodFields.forEach(([field,legendId]) => {
       const value = selectedGage ? Number(selectedGage[field]) : NaN;
-      const visible = !!(rows.length && isBanderaGage && floodStagesShown && floodValuesValid &&
+      const visible = !!(rows.length && supportsFloodStages && floodStagesShown &&
         selectedGage[field] !== null && selectedGage[field] !== undefined &&
         selectedGage[field] !== "" && Number.isFinite(value));
       $(legendId).hidden = !visible;
       if (visible) $(legendId).querySelectorAll("span")[1].textContent =
-        `${floodLabels[index][0]}: ${fmtNumber(value)} ${legendUnit}`;
+        `${floodLabelByField[field]}: ${fmtNumber(value)} ${legendUnit}`;
     });
     const hasThreshold = selectedGage && selectedGage.road_threshold !== null &&
       selectedGage.road_threshold !== undefined && selectedGage.road_threshold !== "" &&
@@ -1345,10 +1367,11 @@
     if (bankfullShown && bankfullValue !== null) {
       ymin = Math.min(ymin, bankfullValue); ymax = Math.max(ymax, bankfullValue);
     }
-    const floodStages = (isBanderaGage && floodStagesShown) ? [
-      selectedGage.action_level, selectedGage.minor_flooding,
-      selectedGage.moderate_flooding, selectedGage.major_flooding
-    ].filter(v => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v))).map(Number) : [];
+    const floodStageFieldsForChart = isHondoFloodStageGage(selectedGage)
+      ? ["minor_flooding", "moderate_flooding", "major_flooding"]
+      : FLOOD_STAGE_FIELDS;
+    const floodStages = (supportsFloodStages && floodStagesShown)
+      ? floodStageFieldsForChart.map(field => selectedGage[field]).map(Number) : [];
     if (floodStages.length) {
       ymin = Math.min(ymin, ...floodStages);
       ymax = Math.max(ymax, ...floodStages);
@@ -1383,22 +1406,25 @@
       if (right <= left) return;
       out += `<rect class="unavailable-band" x="${x(left).toFixed(2)}" y="${T}" width="${(x(right)-x(left)).toFixed(2)}" height="${ph}"/>`;
     });
-    if (isBanderaGage && floodStagesShown) {
-      const action = Number(selectedGage.action_level);
+    if (supportsFloodStages && floodStagesShown) {
       const minor = Number(selectedGage.minor_flooding);
       const moderate = Number(selectedGage.moderate_flooding);
       const major = Number(selectedGage.major_flooding);
-      const valid = ["action_level","minor_flooding","moderate_flooding","major_flooding"]
-        .every(field => selectedGage[field] !== null && selectedGage[field] !== undefined &&
-          selectedGage[field] !== "" && Number.isFinite(Number(selectedGage[field]))) &&
-        action < minor && minor < moderate && moderate < major;
-      if (valid) {
-        const bands = [
-          {low:action,high:minor,color:"#ffff00",opacity:".19"},
-          {low:minor,high:moderate,color:"#ffa500",opacity:".16"},
-          {low:moderate,high:major,color:"#ff0000",opacity:".13"},
-          {low:major,high:ymax,color:"#800080",opacity:".12"}
-        ];
+      const hondo = isHondoFloodStageGage(selectedGage);
+      const action = Number(selectedGage.action_level);
+      const bands = hondo
+        ? [
+            {low:minor,high:moderate,color:"#ffa500",opacity:".16"},
+            {low:moderate,high:major,color:"#ff0000",opacity:".13"},
+            {low:major,high:ymax,color:"#800080",opacity:".12"}
+          ]
+        : [
+            {low:action,high:minor,color:"#ffff00",opacity:".19"},
+            {low:minor,high:moderate,color:"#ffa500",opacity:".16"},
+            {low:moderate,high:major,color:"#ff0000",opacity:".13"},
+            {low:major,high:ymax,color:"#800080",opacity:".12"}
+          ];
+      if (hasValidFloodStages(selectedGage)) {
         bands.forEach(b => {
           const top = Math.max(T, y(b.high));
           const bottom = Math.min(H-B, y(b.low));
@@ -1409,7 +1435,7 @@
     if (thresholdShown && thresholdValue !== null) {
       const thresholdY = y(thresholdValue);
       out += `<line class="threshold-line" x1="${L}" y1="${thresholdY}" x2="${W-R}" y2="${thresholdY}"/>`;
-      const thresholdText = isBanderaGage && String(selectedGage.gage_name || "").toLowerCase().includes("medina lake") ? "Spillway" : "Road threshold";
+      const thresholdText = String(selectedGage.gage_name || "").toLowerCase().includes("medina lake") ? "Spillway" : "Road threshold";
       out += `<text class="threshold-label" x="${W-R-4}" y="${Math.max(T+12, thresholdY-7)}" text-anchor="end">${thresholdText}: ${fmtNumber(thresholdValue)} ${stageUnit || "ft"}</text>`;
     }
     if (bankfullShown && bankfullValue !== null) {
@@ -1610,7 +1636,7 @@
   });
 
   $("floodStagesToggle").addEventListener("click", ()=>{
-    if (!selectedGage || !String(selectedGage.gage_name || "").toLowerCase().includes("bandera")) return;
+    if (!hasValidFloodStages(selectedGage)) return;
     floodStagesShown = !floodStagesShown;
     $("floodStagesToggle").textContent = floodStagesShown ? "Hide Flood Stages" : "Show Flood Stages";
     $("floodStagesToggle").classList.toggle("active", floodStagesShown);
