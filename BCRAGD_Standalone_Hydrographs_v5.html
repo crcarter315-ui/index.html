@@ -466,7 +466,11 @@
   let bankfullShown = ["1", "true", "yes"].includes(
     String(initialUrlParams.get("bankfull") || "").toLowerCase()
   );
-  let floodStagesShown = false;
+  // Allow AGOL water-level popup links to open supported gages with
+  // their flood-stage overlays already enabled (e.g. ?floodStages=1).
+  let floodStagesShown = ["1", "true", "yes"].includes(
+    String(initialUrlParams.get("floodStages") || "").toLowerCase()
+  );
 
   function showMessage(text, isError=false) {
     const el = $("message");
@@ -1436,7 +1440,12 @@
       const thresholdY = y(thresholdValue);
       out += `<line class="threshold-line" x1="${L}" y1="${thresholdY}" x2="${W-R}" y2="${thresholdY}"/>`;
       const thresholdText = String(selectedGage.gage_name || "").toLowerCase().includes("medina lake") ? "Spillway" : "Road threshold";
-      out += `<text class="threshold-label" x="${W-R-4}" y="${Math.max(T+12, thresholdY-7)}" text-anchor="end">${thresholdText}: ${fmtNumber(thresholdValue)} ${stageUnit || "ft"}</text>`;
+      // Keep the label clear of the threshold line and inset it from the plot edge.
+      // When the threshold is near the top of the chart, place the label below it.
+      const thresholdLabelY = thresholdY <= T + 24
+        ? Math.min(H - B - 8, thresholdY + 17)
+        : thresholdY - 8;
+      out += `<text class="threshold-label" x="${W-R-12}" y="${thresholdLabelY}" text-anchor="end" style="paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round">${thresholdText}: ${fmtNumber(thresholdValue)} ${stageUnit || "ft"}</text>`;
     }
     if (bankfullShown && bankfullValue !== null) {
       const bankfullY = y(bankfullValue);
@@ -1970,7 +1979,18 @@
       rainfallReportSection = `<h2>Rainfall Observations</h2><p class="note">Associated rain gauge: ${escapeHtml(rainfallGaugeDisplayName || "Unavailable")}</p><img class="chart" src="${rainChartData}" alt="Rainfall observations hydrograph"><h2>Cumulative Rainfall</h2><img class="chart" src="${cumulativeChartData}" alt="Cumulative rainfall hydrograph"><h2>Rainfall Statistics</h2><div class="stats rainfall-stats"><div class="stat-column"><div><div class="k">Observations</div><div class="v">${rainRows.length.toLocaleString()}</div></div><div><div class="k">Total Rainfall</div><div class="v">${rainValues.length ? rainTotal.toFixed(2) + " in" : "—"}</div></div><div><div class="k">Maximum Interval</div><div class="v">${rainMaximum === null ? "—" : rainMaximum.toFixed(2) + " in"}</div></div></div></div>`;
     }
     const visibleLegendItems = getVisibleLegendItems();
-    const reportLegend = legendHtml(visibleLegendItems);
+    // In comparison reports, identify the gage associated with the primary
+    // gage's reference lines. Keep the live chart and other exports unchanged.
+    const reportLegendItems = comparisonGage
+      ? visibleLegendItems.map(item => {
+          if (item.label === "Road Threshold" || item.label === "Spillway" ||
+              item.label === "Bank Full Estimate") {
+            return {...item, label: `${item.label} — ${selectedGage.gage_name || selectedGage.gage_id}`};
+          }
+          return item;
+        })
+      : visibleLegendItems;
+    const reportLegend = legendHtml(reportLegendItems);
     let comparisonStatsReportSection = "";
     const hasComparisonForReport = !!comparisonGage;
     if (hasComparisonForReport) {
