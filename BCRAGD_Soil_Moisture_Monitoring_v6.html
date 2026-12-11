@@ -1,0 +1,1296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCRAGD | Soil Moisture Monitoring</title>
+<style>
+:root {
+  --navy:#17354b;
+  --blue:#247fae;
+  --blue-light:#eaf4f8;
+  --ink:#20313d;
+  --muted:#657783;
+  --line:#d9e2e7;
+  --paper:#f4f7f8;
+  --white:#fff;
+  --green:#28764b;
+  --amber:#a66a12;
+  --red:#a63e38;
+  --depth5:#247fae;
+  --depth10:#2f855a;
+  --depth20:#b7791f;
+  --depth50:#805ad5;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font-family:Arial,Helvetica,sans-serif; }
+.page { max-width:1180px; margin:0 auto; padding:24px 18px 36px; }
+header { background:var(--navy); color:white; padding:23px 25px; border-radius:12px 12px 0 0; display:flex; align-items:center; gap:18px; }
+.header-logo { height:72px; width:72px; object-fit:cover; background:white; border-radius:50%; flex-shrink:0; }
+.eyebrow { font-size:11px; letter-spacing:1.25px; opacity:.82; font-weight:700; }
+h1 { margin:7px 0 4px; font-size:25px; font-weight:700; }
+.subtitle { font-size:13px; opacity:.85; }
+main { background:white; border:1px solid var(--line); border-top:0; border-radius:0 0 12px 12px; padding:22px; }
+.toolbar { display:flex; align-items:end; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+label { display:block; font-size:12px; font-weight:700; color:#536570; margin-bottom:7px; }
+select, input[type="datetime-local"] { min-width:230px; max-width:100%; padding:11px 12px; border:1px solid #bdcbd3; border-radius:7px; background:white; color:var(--ink); font-size:13px; }
+button { border:1px solid #c7d5dc; background:white; color:var(--navy); padding:10px 15px; border-radius:7px; font-size:13px; font-weight:700; cursor:pointer; }
+button.active { color:white; background:var(--blue); border-color:var(--blue); }
+button:disabled { opacity:.5; cursor:wait; }
+.periods { display:flex; gap:7px; flex-wrap:wrap; }
+.spacer { flex:1; }
+.refresh-note { font-size:11px; color:var(--muted); padding-bottom:10px; }
+.custom-controls { display:none; margin:-2px 0 15px; padding:13px; background:#f8fafb; border:1px solid var(--line); border-radius:8px; }
+.custom-controls.open { display:block; }
+.custom-inner { display:flex; align-items:end; gap:12px; flex-wrap:wrap; }
+.status-chip { display:inline-flex; gap:6px; align-items:center; border-radius:20px; background:#eef2f4; color:#455762; padding:6px 10px; font-size:11px; }
+.status-chip.current { background:#e8f4ed; color:var(--green); }
+.status-chip.delayed { background:#fff4df; color:var(--amber); }
+.status-chip.unavailable { background:#faeae8; color:var(--red); }
+.parameter-panel { border:1px solid var(--line); border-radius:9px; padding:12px 14px; margin:13px 0 16px; background:#fbfcfd; }
+.parameter-title { font-size:12px; font-weight:700; color:var(--navy); margin-bottom:9px; }
+.parameter-options { display:flex; gap:8px 14px; flex-wrap:wrap; }
+.parameter-option { display:inline-flex; align-items:center; gap:6px; color:#435560; font-size:12px; cursor:pointer; user-select:none; }
+.parameter-option input { accent-color:var(--blue); width:14px; height:14px; margin:0; }
+.parameter-note { color:var(--muted); font-size:10px; line-height:1.45; margin-top:9px; }
+.export-menu { position:relative; display:flex; justify-content:flex-end; margin:0 0 13px; }
+.export-menu > summary { list-style:none; cursor:pointer; display:inline-block; border:1px solid #c7d5dc; background:#fff; color:var(--navy); padding:7px 10px; border-radius:6px; font-size:11px; line-height:1.2; font-weight:700; }
+.export-menu > summary::-webkit-details-marker { display:none; }
+.export-menu[open] > summary { background:var(--blue-light); border-color:var(--blue); }
+.export-menu-options { position:absolute; z-index:20; right:0; top:calc(100% + 6px); min-width:220px; display:grid; gap:5px; padding:8px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px #17354b20; }
+.export-menu-options button { width:100%; text-align:left; font-size:11px; padding:9px 11px; }
+.chart-card { border:1px solid var(--line); border-radius:10px; padding:16px 14px 12px; margin-top:14px; }
+.chart-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+h2 { margin:0; font-size:16px; color:var(--navy); }
+.chart-units { color:var(--muted); font-size:11px; }
+.station-heading { display:flex; flex-direction:column; gap:5px; }
+.station-title-row { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+.station-provider { color:var(--muted); font-size:11px; }
+.station-meta { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:4px; color:var(--muted); font-size:11px; }
+.chart-statistics { margin-top:10px; border-top:1px solid var(--line); padding-top:4px; overflow-x:auto; }
+.statistics-table { width:100%; border-collapse:collapse; margin:4px 0 2px; font-size:12px; min-width:570px; }
+.statistics-table th { color:#536570; text-align:right; font-size:10px; text-transform:uppercase; letter-spacing:.45px; font-weight:700; padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+.statistics-table th:first-child { width:30px; min-width:30px; padding-left:5px; padding-right:5px; }
+.statistics-table td { padding:9px 10px; border-bottom:1px solid #e3e9ec; text-align:right; white-space:nowrap; }
+.statistics-table td:first-child { width:30px; min-width:30px; padding-left:5px; padding-right:5px; text-align:center; }
+.statistics-table td:not(:first-child) { color:var(--navy); font-weight:700; font-variant-numeric:tabular-nums; }
+.statistics-table tbody tr:last-child td { border-bottom:0; }
+.series-key { display:inline-block; width:19px; height:4px; border-radius:3px; vertical-align:middle; }
+.visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.chart-wrap { position:relative; width:100%; margin-top:8px; }
+.chart-svg { display:block; width:100%; height:300px; overflow:visible; }
+.gridline { stroke:#e6ecef; stroke-width:1; }
+.axis-label { fill:#687985; font-size:11px; }
+.series-line { fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.weather-line { fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.hover-line { stroke:#607785; stroke-width:1; stroke-dasharray:4 4; opacity:.8; }
+.chart-legend { display:flex; gap:15px; flex-wrap:wrap; align-items:center; padding:8px 5px 3px; color:var(--muted); font-size:11px; }
+.legend-item { display:inline-flex; align-items:center; gap:6px; }
+.legend-swatch { width:20px; height:3px; display:inline-block; border-radius:2px; }
+.chart-tooltip { position:absolute; display:none; pointer-events:none; z-index:3; background:#17354b; color:white; padding:8px 10px; border-radius:6px; font-size:11px; line-height:1.5; box-shadow:0 3px 12px #0002; white-space:nowrap; max-width:min(320px,85%); }
+.message { display:none; padding:12px 14px; margin:12px 0; border-radius:7px; background:#fff4df; color:#79520f; font-size:12px; line-height:1.5; }
+.message.error { background:#faeae8; color:#87332e; }
+.loading { color:var(--muted); font-size:13px; padding:25px 5px; }
+.weather-empty { color:var(--muted); font-size:12px; padding:17px 5px 5px; }
+.disclaimer { text-align:center; color:#687985; font-size:11px; font-style:italic; margin:18px 0 2px; }
+.source { text-align:center; color:#87949c; font-size:10px; margin-top:8px; }
+@media(max-width:650px) {
+  .page { padding:10px 8px 22px; }
+  header { padding:19px 15px; gap:12px; }
+  .header-logo { width:58px; height:58px; }
+  h1 { font-size:20px; }
+  .eyebrow { font-size:9px; }
+  .subtitle { font-size:11px; }
+  main { padding:15px 12px; }
+  select, input[type="datetime-local"] { width:100%; min-width:0; }
+  .toolbar > div:first-child, .toolbar > div:nth-child(2) { width:100%; }
+  .refresh-note { padding-bottom:0; }
+  .chart-svg { height:255px; }
+  .statistics-table { font-size:10px; }
+  .statistics-table th, .statistics-table td { padding:7px 5px; }
+  .export-menu { justify-content:flex-start; }
+  .export-menu-options { left:0; right:auto; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <img src="https://bcragd1.maps.arcgis.com/sharing/rest/content/items/ab8c83d2fa3e4425b63dc759ff7227b0/data" alt="BCRAGD seal" class="header-logo">
+  <div>
+    <div class="eyebrow">BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</div>
+    <h1>Soil Moisture Monitoring</h1>
+    <div class="subtitle">Soil moisture profiles and associated weather observations</div>
+  </div>
+</header>
+<main>
+  <div class="toolbar">
+    <div>
+      <label for="stationSelect">SELECT A SOIL MOISTURE STATION</label>
+      <select id="stationSelect" disabled><option>Loading stations…</option></select>
+    </div>
+    <div>
+      <label>CHART PERIOD</label>
+      <div class="periods">
+        <button id="btn24" class="active" type="button">24 Hours</button>
+        <button id="btn7" type="button">7 Days</button>
+        <button id="btn30" type="button">30 Days</button>
+        <button id="btnCustom" type="button">Custom</button>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="refresh-note" id="refreshNote">Connecting to public soil moisture data…</div>
+  </div>
+
+  <div class="custom-controls" id="customControls">
+    <div class="custom-inner">
+      <div>
+        <label for="customStart">START DATE / TIME</label>
+        <input type="datetime-local" id="customStart">
+      </div>
+      <div>
+        <label for="customEnd">END DATE / TIME</label>
+        <input type="datetime-local" id="customEnd">
+      </div>
+      <button id="applyCustom" class="active" type="button">Apply Custom Range</button>
+    </div>
+    <div class="parameter-note">Choose any date range up to 366 days. Dates use your browser's local time. The available record history begins when BCRAGD collection started.</div>
+  </div>
+
+  <section class="parameter-panel" aria-label="Monitoring parameters">
+    <div class="parameter-title">SELECT PARAMETERS</div>
+    <div class="parameter-options" id="weatherOptions">
+      <label class="parameter-option"><input type="checkbox" value="soilMoisture" checked> Soil moisture</label>
+      <label class="parameter-option"><input type="checkbox" value="airTemp"> Air temperature</label>
+      <label class="parameter-option"><input type="checkbox" value="humidity"> Relative humidity</label>
+      <label class="parameter-option"><input type="checkbox" value="windSpeed"> Wind speed</label>
+      <label class="parameter-option"><input type="checkbox" value="windDirection"> Wind direction</label>
+      <label class="parameter-option"><input type="checkbox" value="solar"> Solar radiation</label>
+      <label class="parameter-option"><input type="checkbox" value="pressure"> Air pressure</label>
+      <label class="parameter-option"><input type="checkbox" value="precip"> Precipitation</label>
+    </div>
+  </section>
+
+  <details class="export-menu" id="exportMenu">
+    <summary>Export ▾</summary>
+    <div class="export-menu-options">
+      <button id="exportMoisturePng" type="button">Soil Moisture Chart PNG</button>
+      <button id="exportWeatherPng" type="button">Selected Weather Charts PNG</button>
+      <button id="exportCsv" type="button">Observation CSV</button>
+      <button id="exportReport" type="button">BCRAGD Summary Report</button>
+    </div>
+  </details>
+
+  <div id="message" class="message"></div>
+  <div id="loading" class="loading">Loading public soil moisture station information…</div>
+
+  <section id="stationContent" hidden>
+    <div class="chart-card" id="stationSummaryCard">
+      <div class="station-heading">
+        <div class="station-title-row">
+          <h2 id="stationName">Soil Moisture Station</h2>
+          <span class="status-chip unavailable" id="dataStatus">Unavailable</span>
+        </div>
+        <div class="station-provider" id="stationProvider">—</div>
+        <div class="station-meta">
+          <span id="stationIdentifier">Station ID: —</span>
+          <span id="stationCounty">County: —</span>
+          <span id="probeInfo">Probes: —</span>
+          <span id="observationTime">Observation: —</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card" id="moistureCard">
+      <div class="chart-head" style="margin-top:2px">
+        <h2>Soil Moisture by Probe Depth</h2>
+        <span class="chart-units">Volumetric water content (%)</span>
+      </div>
+      <div class="chart-wrap">
+        <svg id="moistureChart" class="chart-svg" viewBox="0 0 900 300" role="img" aria-label="Soil moisture time series for all available probe depths">
+          <text x="450" y="150" text-anchor="middle" class="axis-label">Waiting for observations…</text>
+        </svg>
+        <div id="moistureTooltip" class="chart-tooltip"></div>
+      </div>
+      <div id="moistureLegend" class="chart-legend"></div>
+      <div class="chart-statistics">
+        <table class="statistics-table" id="depthStatsTable" aria-label="Soil moisture statistics by probe series">
+          <thead><tr><th><span class="visually-hidden">Color key matching probe-depth legend</span></th><th>Latest</th><th>Minimum</th><th>Maximum</th><th>Range</th><th>Records</th></tr></thead>
+          <tbody><tr><td colspan="6">Waiting for observations…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="weatherCharts"></div>
+  </section>
+
+  <div class="disclaimer">This data is considered provisional. Soil moisture is expressed as volumetric water content.</div>
+  <div class="source">Data provided by BCRAGD public soil moisture monitoring services. TWDB TexMesonet observations are currently included.</div>
+</main>
+</div>
+
+<script>
+(() => {
+"use strict";
+
+// ============================================================
+// BCRAGD SOIL MOISTURE MONITORING
+// STANDALONE PUBLIC HTML APPLICATION
+// VERSION 6 - PER-CHART SLIDERS REMOVED; HOVER INSPECTION RETAINED
+// Data service: Soil_Moisture_Stations_(Public)
+// Layer 0: Station points | Table 1: Observations
+// ============================================================
+
+const SERVICE = "https://services3.arcgis.com/wqgvFuY8FlZhOIIy/arcgis/rest/services/Soil_Moisture_Stations_(Public)/FeatureServer";
+const STATION_LAYER = SERVICE + "/0";
+const OBS_TABLE = SERVICE + "/1";
+
+const PAGE_SIZE = 2000;
+const REFRESH_MS = 5 * 60 * 1000;
+const MAX_RANGE_DAYS = 366;
+const MAX_PAGES = 150;
+const GAP_BREAK_MINUTES = 45;
+const TIME_ZONE = "America/Chicago";
+
+const $ = id => document.getElementById(id);
+
+const DEPTH_CONFIG = {
+  5:  {label:"5 cm",  color:"#247fae"},
+  10: {label:"10 cm", color:"#2f855a"},
+  20: {label:"20 cm", color:"#b7791f"},
+  50: {label:"50 cm", color:"#805ad5"}
+};
+
+// The API response values used in the BCRAGD updater are retained in
+// the observation table. Presentation conversions are applied here only.
+const WEATHER_CONFIG = {
+  airTemp: {
+    label:"Air Temperature", field:"Temperature", unit:"°F",
+    convert:v => (v * 9 / 5) + 32, digits:1, color:"#b45309",
+    note:"Stored in the observations table as the raw API temperature; displayed after Celsius-to-Fahrenheit conversion."
+  },
+  humidity: {
+    label:"Relative Humidity", field:"Humidity", unit:"%",
+    convert:v => v, digits:1, color:"#247fae"
+  },
+  windSpeed: {
+    label:"Wind Speed", field:"Wind_Speed", unit:"mph",
+    convert:v => v * 2.236936, digits:1, color:"#2f855a",
+    note:"Stored as the raw API wind speed; displayed after meters-per-second-to-miles-per-hour conversion."
+  },
+  windDirection: {
+    label:"Wind Direction", field:"Wind_Direction", unit:"degrees",
+    convert:v => v, digits:0, color:"#805ad5",
+    note:"Wind direction is shown in degrees clockwise from north."
+  },
+  solar: {
+    label:"Solar Radiation", field:"Solar_Radiation", unit:"W/m²",
+    convert:v => v, digits:0, color:"#ca8a04"
+  },
+  pressure: {
+    label:"Air Pressure", field:"Air_Pressure", unit:"mb",
+    convert:v => v, digits:1, color:"#64748b"
+  },
+  precip: {
+    label:"Precipitation", field:"Precip", unit:"API value",
+    convert:v => v, digits:3, color:"#0f766e",
+    note:"The current API field's raw unit has not yet been confirmed. Values are plotted without unit conversion."
+  }
+};
+
+let stations = [];
+let selectedStation = null;
+let observations = [];
+let weatherRows = [];
+let periodMode = "24";
+let periodStart = Date.now() - 24 * 3600000;
+let periodEnd = Date.now();
+let refreshTimer = null;
+let requestInProgress = false;
+let observationRequestId = 0;
+let lastCharts = [];
+let lastObservationDiagnostic = null;
+
+// ------------------------------------------------------------
+// FORMATTING / UTILITIES
+// ------------------------------------------------------------
+
+function fmtNumber(value, digits=2) {
+  const n = Number(value);
+  return value === null || value === undefined || value === "" || !Number.isFinite(n)
+    ? "—" : n.toFixed(digits);
+}
+
+function fmtDate(value) {
+  if (value === null || value === undefined || value === "") return "Unavailable";
+  const d = new Date(Number(value));
+  if (Number.isNaN(d.getTime())) return "Unavailable";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone:TIME_ZONE, month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit"
+  }).format(d) + " CT";
+}
+
+function fmtAxisDate(value) {
+  const d = new Date(Number(value));
+  const span = periodEnd - periodStart;
+  if (span <= 48 * 3600000) {
+    return new Intl.DateTimeFormat("en-US", {timeZone:TIME_ZONE, hour:"numeric"}).format(d);
+  }
+  if (span <= 35 * 86400000) {
+    return new Intl.DateTimeFormat("en-US", {timeZone:TIME_ZONE, month:"numeric", day:"numeric", hour:"numeric"}).format(d);
+  }
+  return new Intl.DateTimeFormat("en-US", {timeZone:TIME_ZONE, month:"numeric", day:"numeric"}).format(d);
+}
+
+function localDateTimeValue(date) {
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0,16);
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[char]);
+}
+
+function finiteOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function showMessage(text, isError=false) {
+  const el = $("message");
+  el.textContent = text;
+  el.className = "message" + (isError ? " error" : "");
+  el.style.display = "block";
+}
+
+function clearMessage() { $("message").style.display = "none"; }
+
+function setChip(el, text, kind="") {
+  el.textContent = text;
+  el.className = "status-chip" + (kind ? " " + kind : "");
+}
+
+function selectedWeatherParameters() {
+  return [...document.querySelectorAll('#weatherOptions input[type="checkbox"]:checked')]
+    .map(el => el.value)
+    .filter(value => Object.prototype.hasOwnProperty.call(WEATHER_CONFIG, value));
+}
+
+function isMoistureSelected() {
+  return Boolean(document.querySelector('#weatherOptions input[value="soilMoisture"]')?.checked);
+}
+
+// ------------------------------------------------------------
+// ARCGIS PAGINATED QUERY
+// ------------------------------------------------------------
+
+async function queryFeatures(url, params) {
+  const all = [];
+  let offset = 0;
+  let transferLimitStillExceeded = false;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const p = new URLSearchParams({f:"json", ...params, resultOffset:String(offset), resultRecordCount:String(PAGE_SIZE)});
+    const response = await fetch(url + "/query?" + p.toString(), {mode:"cors"});
+    if (!response.ok) throw new Error("ArcGIS request failed (HTTP " + response.status + ").");
+    const data = await response.json();
+    if (data.error) throw new Error(data.error.message || "ArcGIS returned a query error.");
+    const features = data.features || [];
+    all.push(...features.map(f => f.attributes || {}));
+    if (!data.exceededTransferLimit || features.length === 0) {
+      transferLimitStillExceeded = false;
+      break;
+    }
+    transferLimitStillExceeded = true;
+    offset += features.length;
+  }
+  if (transferLimitStillExceeded) throw new Error("The observation query exceeded the 150-page safety limit. Narrow the date range and try again.");
+  return all;
+}
+
+// ------------------------------------------------------------
+// URL STATION / PERIOD SELECTION
+// ------------------------------------------------------------
+
+function getRequestedPeriod() {
+  const params = new URLSearchParams(window.location.search);
+  const raw = String(params.get("period") || params.get("range") || "").trim().toLowerCase();
+  const aliases = {"24":"24","24h":"24","24hr":"24","7":"7","7d":"7","7day":"7","30":"30","30d":"30","30day":"30"};
+  return aliases[raw] || null;
+}
+
+function periodDays(mode) {
+  return mode === "7" ? 7 : mode === "30" ? 30 : 1;
+}
+
+function getRequestedStation() {
+  const params = new URLSearchParams(window.location.search);
+  const requestedId = params.get("station_id") || params.get("stationId") || params.get("id");
+  if (requestedId) return stations.find(s => String(s.StationID) === String(requestedId)) || null;
+  return null;
+}
+
+function applyRequestedWeatherParameters() {
+  const params = new URLSearchParams(window.location.search);
+
+  // Soil moisture is selected by default. A URL can explicitly hide it
+  // with ?soil=0 or show it with ?soil=1.
+  const soilValue = params.get("soil");
+  const soilInput = document.querySelector('#weatherOptions input[value="soilMoisture"]');
+  if (soilInput && soilValue !== null) {
+    soilInput.checked = ["1", "true", "yes", "on"].includes(soilValue.toLowerCase());
+  }
+
+  // The weather URL parameter controls weather overlays only.
+  const raw = params.get("weather");
+  if (raw === null) return;
+  const requested = new Set(raw.split(",").map(value => value.trim()).filter(Boolean));
+  document.querySelectorAll('#weatherOptions input[type="checkbox"]').forEach(input => {
+    if (input.value !== "soilMoisture") input.checked = requested.has(input.value);
+  });
+}
+
+// ------------------------------------------------------------
+// LOAD STATIONS FROM PUBLIC VIEW LAYER 0
+// ------------------------------------------------------------
+
+async function loadStations() {
+  const rows = await queryFeatures(STATION_LAYER, {
+    where:"1=1",
+    outFields:"OBJECTID,StationID,Provider,StationName,County,ProbeCount,MinDepth_cm,MaxDepth_cm,Obs_Time",
+    returnGeometry:"false",
+    orderByFields:"Provider ASC,StationName ASC"
+  });
+  stations = rows.filter(s => s.StationID !== null && s.StationID !== undefined);
+  if (!stations.length) throw new Error("The public soil moisture station layer returned no station records.");
+
+  const select = $("stationSelect");
+  select.innerHTML = "";
+  stations.forEach(station => {
+    const option = document.createElement("option");
+    option.value = String(station.StationID);
+    option.textContent = (station.StationName || "Soil Moisture Station") + " (" + station.StationID + ") · " + (station.Provider || "Provider unavailable");
+    select.appendChild(option);
+  });
+
+  const requested = getRequestedStation();
+  selectedStation = requested || stations.find(s => String(s.StationID) === "6") || stations[0];
+  applyRequestedWeatherParameters();
+  const requestedPeriod = getRequestedPeriod();
+  if (requestedPeriod) {
+    periodMode = requestedPeriod;
+    periodEnd = Date.now();
+    periodStart = periodEnd - periodDays(requestedPeriod) * 86400000;
+    ["btn24","btn7","btn30","btnCustom"].forEach(id => $(id).classList.remove("active"));
+    $(requestedPeriod === "24" ? "btn24" : requestedPeriod === "7" ? "btn7" : "btn30").classList.add("active");
+  }
+
+  select.disabled = false;
+  select.value = String(selectedStation.StationID);
+  $("stationContent").hidden = false;
+  $("loading").style.display = "none";
+  updateStationDetails(selectedStation);
+  await refreshSelectedStation();
+}
+
+// ------------------------------------------------------------
+// STATION INFORMATION
+// ------------------------------------------------------------
+
+function updateStationDetails(station) {
+  $("stationName").textContent = station.StationName || "Soil Moisture Station";
+  $("stationProvider").textContent = station.Provider || "Provider unavailable";
+  $("stationIdentifier").textContent = "Station ID: " + (station.StationID ?? "—");
+  $("stationCounty").textContent = "County: " + (station.County || "—");
+  const probes = station.ProbeCount === null || station.ProbeCount === undefined ? "—" : station.ProbeCount;
+  const min = finiteOrNull(station.MinDepth_cm);
+  const max = finiteOrNull(station.MaxDepth_cm);
+  $("probeInfo").textContent = "Probes: " + probes + (min !== null && max !== null ? " · " + min + "–" + max + " cm" : "");
+  $("observationTime").textContent = "Latest station update: " + fmtDate(station.Obs_Time);
+
+  const obsTime = Number(station.Obs_Time);
+  const age = Date.now() - obsTime;
+  let kind = "unavailable";
+  if (Number.isFinite(obsTime) && obsTime > 0) {
+    if (age <= 30 * 60000) kind = "current";
+    else if (age <= 90 * 60000) kind = "delayed";
+  }
+  setChip($("dataStatus"), kind === "current" ? "Current" : kind === "delayed" ? "Delayed" : "Unavailable", kind);
+}
+
+// ------------------------------------------------------------
+// LOAD OBSERVATIONS FROM RELATED TABLE 1
+// One table row = one station + one depth + one timestamp.
+// Weather values repeat across depth rows; they are deduplicated later.
+// ------------------------------------------------------------
+
+async function loadObservations(stationId, provider, start, end) {
+  const startDate = new Date(start).toISOString().slice(0,19).replace("T"," ");
+  const endDate = new Date(end).toISOString().slice(0,19).replace("T"," ");
+  const safeStationId = String(stationId).replace(/'/g,"''");
+  const safeProvider = String(provider || "TWDB").replace(/'/g,"''");
+  const fields = "OBJECTID,StationID,Obs_Time,Provider,Depth_cm,MoistureUnit,MoistureValue,Temperature,Dewpoint,Humidity,Wind_Speed,Wind_Direction,Solar_Radiation,Data_Status,SoilTemp,ProbeID,Air_Pressure,Precip";
+  const dateWhere = "Provider = '" + safeProvider + "' AND StationID = '" + safeStationId + "'" +
+    " AND Obs_Time >= TIMESTAMP '" + startDate + "'" +
+    " AND Obs_Time <= TIMESTAMP '" + endDate + "'";
+
+  function normalizeRows(rawRows) {
+    return rawRows.map(row => ({
+      ...row,
+      obs_time:Number(row.Obs_Time),
+      depth_cm:finiteOrNull(row.Depth_cm),
+      moisture_value:finiteOrNull(row.MoistureValue),
+      temperature:finiteOrNull(row.Temperature),
+      humidity:finiteOrNull(row.Humidity),
+      wind_speed:finiteOrNull(row.Wind_Speed),
+      wind_direction:finiteOrNull(row.Wind_Direction),
+      solar_radiation:finiteOrNull(row.Solar_Radiation),
+      air_pressure:finiteOrNull(row.Air_Pressure),
+      precip:finiteOrNull(row.Precip)
+    })).filter(row => Number.isFinite(row.obs_time) && row.depth_cm !== null)
+      .sort((a,b) => a.obs_time-b.obs_time || a.depth_cm-b.depth_cm || Number(a.OBJECTID)-Number(b.OBJECTID));
+  }
+
+  // First use the efficient server-side date-range query.
+  const rangedRaw = await queryFeatures(OBS_TABLE, {
+    where:dateWhere,
+    outFields:fields,
+    returnGeometry:"false",
+    orderByFields:"Obs_Time ASC,Depth_cm ASC,OBJECTID ASC"
+  });
+
+  const rangedRows = normalizeRows(rangedRaw).filter(row =>
+    row.obs_time >= start && row.obs_time <= end
+  );
+
+  if (rangedRows.length) {
+    lastObservationDiagnostic = {
+      mode:"date-range query",
+      stationRecords:rangedRaw.length,
+      matchedRecords:rangedRows.length,
+      latestAvailable:rangedRows[rangedRows.length-1]?.obs_time || null,
+      providers:[]
+    };
+    return rangedRows;
+  }
+
+  // If the date-range query returns nothing, retry by StationID alone.
+  // The browser then applies the selected time range. This helps distinguish
+  // a date-literal/query issue from a genuinely empty selected period.
+  const stationOnlyRaw = await queryFeatures(OBS_TABLE, {
+    where:"StationID = '" + safeStationId + "'",
+    outFields:fields,
+    returnGeometry:"false",
+    orderByFields:"Obs_Time ASC,Depth_cm ASC,OBJECTID ASC"
+  });
+
+  const allStationRows = normalizeRows(stationOnlyRaw);
+  const wantedProvider = String(provider || "TWDB").trim().toLowerCase();
+  const providerRows = allStationRows.filter(row => {
+    const actual = String(row.Provider || "").trim().toLowerCase();
+    return !actual || actual === wantedProvider;
+  });
+  const fallbackRows = providerRows.filter(row =>
+    row.obs_time >= start && row.obs_time <= end
+  );
+
+  const providerNames = [...new Set(
+    allStationRows.map(row => String(row.Provider || "(blank)").trim())
+  )];
+
+  lastObservationDiagnostic = {
+    mode:"station-only fallback",
+    stationRecords:allStationRows.length,
+    providerRecords:providerRows.length,
+    matchedRecords:fallbackRows.length,
+    latestAvailable:providerRows.length ? providerRows[providerRows.length-1].obs_time :
+      (allStationRows.length ? allStationRows[allStationRows.length-1].obs_time : null),
+    providers:providerNames
+  };
+
+  return fallbackRows;
+}
+
+// ------------------------------------------------------------
+// DEDUPLICATE WEATHER DATA BY TIMESTAMP
+// ------------------------------------------------------------
+
+function buildWeatherRows(rows) {
+  const byTime = new Map();
+  const fieldMap = {
+    Temperature:"temperature",
+    Humidity:"humidity",
+    Wind_Speed:"wind_speed",
+    Wind_Direction:"wind_direction",
+    Solar_Radiation:"solar_radiation",
+    Air_Pressure:"air_pressure",
+    Precip:"precip"
+  };
+  rows.forEach(row => {
+    if (!byTime.has(row.obs_time)) {
+      const record = {obs_time:row.obs_time};
+      Object.entries(fieldMap).forEach(([target,source]) => {
+        record[target] = row[source];
+      });
+      byTime.set(row.obs_time,record);
+    } else {
+      const existing = byTime.get(row.obs_time);
+      Object.entries(fieldMap).forEach(([target,source]) => {
+        if ((existing[target] === null || existing[target] === undefined) &&
+            row[source] !== null && row[source] !== undefined) {
+          existing[target] = row[source];
+        }
+      });
+    }
+  });
+  return [...byTime.values()].sort((a,b) => a.obs_time-b.obs_time);
+}
+
+// ------------------------------------------------------------
+// CHART AXIS AND SVG HELPERS
+// ------------------------------------------------------------
+
+function niceAxisBounds(minValue, maxValue, targetIntervals=6) {
+  let span = maxValue - minValue;
+  if (!Number.isFinite(span) || span <= 0) span = Math.max(Math.abs(maxValue)*0.1, 0.01);
+  const rawStep = span / targetIntervals;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const normalized = rawStep / magnitude;
+  const factor = normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10;
+  const step = factor * magnitude;
+  const lower = Math.floor(minValue / step) * step;
+  const upper = Math.ceil(maxValue / step) * step;
+  const decimals = Math.max(0, Math.min(4, -Math.floor(Math.log10(step))));
+  return {lower, upper:upper > lower ? upper : lower+step, step, decimals};
+}
+
+function chartGrid(options) {
+  const {W,H,L,R,T,B,xmin,xmax,ymin,ymax,yLabel} = options;
+  const axis = niceAxisBounds(ymin,ymax,6);
+  const low = axis.lower;
+  const high = axis.upper;
+  const pw = W-L-R;
+  const ph = H-T-B;
+  const x = value => L + (Number(value)-xmin)/(xmax-xmin)*pw;
+  const y = value => T + (1-(Number(value)-low)/(high-low))*ph;
+  let out = "";
+  const tickCount = Math.round((high-low)/axis.step);
+  for (let i=0;i<=tickCount;i++) {
+    const value = low + axis.step*i;
+    const yy = y(value);
+    out += `<line class="gridline" x1="${L}" y1="${yy}" x2="${W-R}" y2="${yy}"/>`;
+    out += `<text class="axis-label" x="${L-10}" y="${yy+4}" text-anchor="end">${value.toFixed(axis.decimals)}</text>`;
+  }
+  for (let i=0;i<=4;i++) {
+    const time = xmin+(xmax-xmin)*i/4;
+    const xx = x(time);
+    out += `<line class="gridline" x1="${xx}" y1="${T}" x2="${xx}" y2="${H-B}"/>`;
+    out += `<text class="axis-label" x="${xx}" y="${H-15}" text-anchor="middle">${escapeHtml(fmtAxisDate(time))}</text>`;
+  }
+  out += `<text class="axis-label" x="18" y="${H/2}" text-anchor="middle" transform="rotate(-90 18 ${H/2})" style="font-size:11px;font-weight:700">${escapeHtml(yLabel)}</text>`;
+  return {out,x,y,low,high,axis};
+}
+
+function splitIntoSegments(rows, gapMinutes=GAP_BREAK_MINUTES) {
+  const segments = [];
+  let current = [];
+  rows.forEach(row => {
+    if (current.length && row.obs_time-current[current.length-1].obs_time > gapMinutes*60000) {
+      if (current.length) segments.push(current);
+      current = [];
+    }
+    current.push(row);
+  });
+  if (current.length) segments.push(current);
+  return segments;
+}
+
+function splitWindDirectionSegments(rows) {
+  const timeSegments = splitIntoSegments(rows);
+  const output = [];
+  timeSegments.forEach(segment => {
+    let current = [];
+    segment.forEach(point => {
+      if (current.length && Math.abs(point.value-current[current.length-1].value) > 180) {
+        if (current.length) output.push(current);
+        current = [];
+      }
+      current.push(point);
+    });
+    if (current.length) output.push(current);
+  });
+  return output;
+}
+
+function pathForRows(rows, xFn, yFn) {
+  return rows.map((row,index) => (index===0 ? "M" : "L") + xFn(row.obs_time).toFixed(2) + "," + yFn(row.value).toFixed(2)).join(" ");
+}
+
+// ------------------------------------------------------------
+// CHARTS USE THE FULL SELECTED PERIOD; NO PER-CHART ZOOM SLIDERS
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// STATISTICS TABLE HELPERS
+// The first table column is only a color key. Probe-depth names
+// remain in the chart legend, avoiding a duplicate depth column.
+// ------------------------------------------------------------
+
+function renderSingleSeriesStatistics(tbody, points, color, unit, digits=1, seriesKey="") {
+  if (!points.length) {
+    tbody.innerHTML = '<tr><td><span class="series-key" style="background:' + color + '"></span></td><td colspan="5">No observations in the selected period.</td></tr>';
+    return;
+  }
+  const sorted = [...points].sort((a,b) => a.obs_time - b.obs_time);
+  const values = sorted.map(point => Number(point.value)).filter(Number.isFinite);
+  if (!values.length) {
+    tbody.innerHTML = '<tr><td><span class="series-key" style="background:' + color + '"></span></td><td colspan="5">No valid values in the selected period.</td></tr>';
+    return;
+  }
+  const latest = sorted[sorted.length - 1].value;
+  const minimum = Math.min(...values);
+  const maximum = Math.max(...values);
+  let range = maximum - minimum;
+  if (seriesKey === "windDirection" && values.length > 1) {
+    const directions = values.map(value => ((value % 360) + 360) % 360).sort((a,b) => a-b);
+    let largestGap = 0;
+    for (let i=0; i<directions.length; i++) {
+      const next = i === directions.length - 1 ? directions[0] + 360 : directions[i+1];
+      largestGap = Math.max(largestGap, next - directions[i]);
+    }
+    range = 360 - largestGap;
+  }
+  const fmt = value => Number(value).toFixed(digits) + (unit ? " " + unit : "");
+  tbody.innerHTML = `<tr>
+    <td><span class="series-key" style="background:${color}" title="Series color matches chart legend"></span></td>
+    <td>${fmt(latest)}</td><td>${fmt(minimum)}</td><td>${fmt(maximum)}</td>
+    <td>${fmt(range)}</td><td>${values.length.toLocaleString()}</td>
+  </tr>`;
+}
+
+// ------------------------------------------------------------
+// SOIL MOISTURE CHART - ALL DEPTHS ON ONE GRAPH
+// ------------------------------------------------------------
+
+function renderMoistureChart(rows) {
+  const card = $("moistureCard");
+  if (!isMoistureSelected()) {
+    card.hidden = true;
+    lastCharts = lastCharts.filter(chart => chart.svgId !== "moistureChart");
+    return null;
+  }
+  card.hidden = false;
+  const svg = $("moistureChart");
+  const W=900,H=300,L=82,R=24,T=20,B=48;
+  const view = {start:periodStart,end:periodEnd};
+  const viewRows = rows.filter(row => row.obs_time >= periodStart && row.obs_time <= periodEnd);
+  const depths = [...new Set(rows.filter(r => r.moisture_value !== null).map(r => Number(r.depth_cm)))].filter(d => DEPTH_CONFIG[d]).sort((a,b)=>a-b);
+  const dataByDepth = new Map();
+  let allValues = [];
+  let totalPoints = 0;
+
+  depths.forEach(depth => {
+    const points = viewRows.filter(r => Number(r.depth_cm)===depth && r.moisture_value!==null)
+      .map(r => ({obs_time:r.obs_time,value:r.moisture_value*100}))
+      .sort((a,b)=>a.obs_time-b.obs_time);
+    dataByDepth.set(depth,points);
+    points.forEach(point => allValues.push(point.value));
+    totalPoints += points.length;
+  });
+
+  const legend = $("moistureLegend");
+  legend.innerHTML = depths.map(depth =>
+    `<span class="legend-item"><span class="legend-swatch" style="background:${DEPTH_CONFIG[depth].color}"></span>${DEPTH_CONFIG[depth].label} probe</span>`
+  ).join("");
+
+  updateStatistics(viewRows, depths);
+
+  if (!totalPoints) {
+    svg.innerHTML = `<text x="450" y="150" text-anchor="middle" class="axis-label">No soil-moisture observations are available in this chart window.</text>`;
+    $("moistureTooltip").style.display="none";
+    lastCharts = lastCharts.filter(chart => chart.svgId !== "moistureChart");
+    return null;
+  }
+
+  const maxValue = allValues.reduce((maximum,value)=>Math.max(maximum,value),5);
+  const grid = chartGrid({W,H,L,R,T,B,xmin:view.start,xmax:view.end,ymin:0,ymax:maxValue*1.08,yLabel:"Volumetric water content (%)"});
+  let out = grid.out;
+  const series = [];
+
+  depths.forEach(depth => {
+    const points = dataByDepth.get(depth);
+    const color = DEPTH_CONFIG[depth].color;
+    const segments = splitIntoSegments(points);
+    segments.forEach(segment => {
+      if (segment.length >= 2) {
+        const path = pathForRows(segment,grid.x,grid.y);
+        out += `<path class="series-line" d="${path}" stroke="${color}"/>`;
+      } else if (segment.length === 1) {
+        const point = segment[0];
+        out += `<circle cx="${grid.x(point.obs_time)}" cy="${grid.y(point.value)}" r="3.2" fill="${color}"/>`;
+      }
+    });
+    series.push({depth,color,points});
+  });
+
+  out += `<line id="moistureHoverLine" class="hover-line" x1="0" y1="${T}" x2="0" y2="${H-B}" style="display:none"/>`;
+  out += `<rect id="moistureHoverArea" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}" fill="transparent"/>`;
+  svg.innerHTML = out;
+  attachMultiSeriesTooltip(svg,"moistureHoverArea","moistureHoverLine",series,"moistureTooltip",grid,view.start,view.end,"% VWC");
+  lastCharts = lastCharts.filter(chart => chart.svgId !== "moistureChart");
+  const moistureChart = {svgId:"moistureChart",title:"Soil Moisture by Probe Depth",series,grid,unit:"% VWC"};
+  lastCharts.push(moistureChart);
+  return moistureChart;
+}
+
+// ------------------------------------------------------------
+// WEATHER CHARTS - EACH PARAMETER GETS ITS OWN Y AXIS / UNIT
+// Each chart uses the full selected period and has a matching stats table.
+// ------------------------------------------------------------
+
+function renderWeatherCharts(rows) {
+  const container = $("weatherCharts");
+  const selected = selectedWeatherParameters();
+  lastCharts = lastCharts.filter(chart => chart.svgId === "moistureChart");
+  container.innerHTML = "";
+  if (!selected.length) return;
+
+  selected.forEach(key => {
+    const config = WEATHER_CONFIG[key];
+    if (!config) return;
+    const cardId = "weatherCard_"+key;
+    const svgId = "weatherChart_"+key;
+    const tipId = "weatherTooltip_"+key;
+    const statsId = key+"StatsTable";
+    const card = document.createElement("div");
+    card.className = "chart-card";
+    card.id = cardId;
+    card.innerHTML = `
+      <div class="chart-head"><h2>${escapeHtml(config.label)}</h2><span class="chart-units">${escapeHtml(config.unit)}</span></div>
+      <div class="chart-wrap">
+        <svg id="${svgId}" class="chart-svg" viewBox="0 0 900 300" role="img" aria-label="${escapeHtml(config.label)} over time"></svg>
+        <div id="${tipId}" class="chart-tooltip"></div>
+      </div>
+      <div class="chart-legend"><span class="legend-item"><span class="legend-swatch" style="background:${config.color}"></span>${escapeHtml(config.label)}</span></div>
+      <div class="chart-statistics">
+        <table class="statistics-table" id="${statsId}" aria-label="${escapeHtml(config.label)} statistics">
+          <thead><tr><th><span class="visually-hidden">Series color key</span></th><th>Latest</th><th>Minimum</th><th>Maximum</th><th>Range</th><th>Records</th></tr></thead>
+          <tbody><tr><td colspan="6">Loading statistics…</td></tr></tbody>
+        </table>
+      </div>
+    `;
+    container.appendChild(card);
+    renderWeatherChart(key, rows);
+  });
+}
+
+function renderWeatherChart(key, rows) {
+  const config = WEATHER_CONFIG[key];
+  if (!config) return;
+
+  const svgId = "weatherChart_"+key;
+  const tipId = "weatherTooltip_"+key;
+  const statsId = key+"StatsTable";
+  const svg = $(svgId);
+  const tbody = $(statsId)?.querySelector("tbody");
+  if (!svg || !tbody) return;
+
+  const allPoints = rows.map(row => ({
+    obs_time:row.obs_time,
+    value:finiteOrNull(row[config.field]) === null ? null : config.convert(Number(row[config.field]))
+  })).filter(row => row.value !== null).sort((a,b)=>a.obs_time-b.obs_time);
+
+  const view = {start:periodStart,end:periodEnd};
+  const points = allPoints.filter(point => point.obs_time >= periodStart && point.obs_time <= periodEnd);
+
+  renderSingleSeriesStatistics(tbody, points, config.color, config.unit, config.digits ?? 1, key);
+
+  if (!points.length) {
+    svg.innerHTML = `<text x="450" y="150" text-anchor="middle" class="axis-label">No ${escapeHtml(config.label.toLowerCase())} observations are available in the selected period.</text>`;
+    $(tipId).style.display = "none";
+    lastCharts = lastCharts.filter(chart => chart.svgId !== svgId);
+    return;
+  }
+
+  let minValue = points.reduce((minimum,p)=>Math.min(minimum,p.value),Infinity);
+  let maxValue = points.reduce((maximum,p)=>Math.max(maximum,p.value),-Infinity);
+  if (key === "windDirection") { minValue=0; maxValue=360; }
+  else if (key === "precip" || key === "solar") {
+    minValue=0;
+    maxValue=maxValue>0?maxValue*1.08:0.01;
+  }
+  else if (minValue===maxValue) { const pad=Math.max(Math.abs(minValue)*0.05,1); minValue-=pad; maxValue+=pad; }
+  else { const pad=(maxValue-minValue)*0.08; minValue-=pad; maxValue+=pad; }
+
+  const grid = chartGrid({W:900,H:300,L:82,R:24,T:20,B:48,xmin:view.start,xmax:view.end,ymin:minValue,ymax:maxValue,yLabel:config.label+" ("+config.unit+")"});
+  let svgMarkup = grid.out;
+  const segments = key === "windDirection" ? splitWindDirectionSegments(points) : splitIntoSegments(points);
+  segments.forEach(segment => {
+    if (segment.length >= 2) {
+      svgMarkup += `<path class="weather-line" d="${pathForRows(segment,grid.x,grid.y)}" stroke="${config.color}"/>`;
+    } else if (segment.length === 1) {
+      const point = segment[0];
+      svgMarkup += `<circle cx="${grid.x(point.obs_time)}" cy="${grid.y(point.value)}" r="3.2" fill="${config.color}"/>`;
+    }
+  });
+  svgMarkup += `<line id="${key}HoverLine" class="hover-line" x1="0" y1="20" x2="0" y2="252" style="display:none"/>`;
+  svgMarkup += `<rect id="${key}HoverArea" x="82" y="20" width="794" height="232" fill="transparent"/>`;
+  svg.innerHTML = svgMarkup;
+  attachMultiSeriesTooltip(svg,key+"HoverArea",key+"HoverLine",[{depth:null,color:config.color,points}],tipId,grid,view.start,view.end,config.unit,config.label);
+  lastCharts = lastCharts.filter(chart => chart.svgId !== svgId);
+  lastCharts.push({svgId,title:config.label,series:[{color:config.color,points}],grid,unit:config.unit});
+}
+// ------------------------------------------------------------
+// SHARED MULTI-SERIES TOOLTIP
+// ------------------------------------------------------------
+
+function nearestPoint(points,targetTime) {
+  if (!points.length) return null;
+  let lo=0,hi=points.length-1;
+  while (lo<hi) {
+    const mid=Math.floor((lo+hi)/2);
+    if (points[mid].obs_time<targetTime) lo=mid+1;
+    else hi=mid;
+  }
+  const candidate=points[lo];
+  const previous=lo>0?points[lo-1]:null;
+  if (!previous) return candidate;
+  return Math.abs(previous.obs_time-targetTime)<=Math.abs(candidate.obs_time-targetTime)?previous:candidate;
+}
+
+function attachMultiSeriesTooltip(svg,areaId,lineId,series,tooltipId,grid,start,end,unit,label="") {
+  const area=svg.querySelector("#"+areaId);
+  const line=svg.querySelector("#"+lineId);
+  const tooltip=$(tooltipId);
+  if (!area || !line || !tooltip) return;
+  area.style.cursor="crosshair";
+  area.addEventListener("mousemove",ev=>{
+    const rect=svg.getBoundingClientRect();
+    const viewX=(ev.clientX-rect.left)/rect.width*900;
+    const plotWidth=900-82-24;
+    const ratio=Math.max(0,Math.min(1,(viewX-82)/plotWidth));
+    const targetTime=start+(end-start)*ratio;
+    const rows=series.map(s=>({series:s,point:nearestPoint(s.points,targetTime)}))
+      .filter(item=>item.point && Math.abs(item.point.obs_time-targetTime)<=Math.max(90*60000,(end-start)/100));
+    if (!rows.length) { tooltip.style.display="none"; line.style.display="none"; return; }
+    const chosenTime=rows.reduce((best,item)=>Math.abs(item.point.obs_time-targetTime)<Math.abs(best-targetTime)?item.point.obs_time:best,rows[0].point.obs_time);
+    const x=grid.x(chosenTime);
+    line.setAttribute("x1",x); line.setAttribute("x2",x); line.style.display="block";
+    const title=label?`<strong>${escapeHtml(label)}</strong><br>`:"";
+    const body=rows.map(item=>{
+      const name=item.series.depth===null?"Value":DEPTH_CONFIG[item.series.depth].label;
+      return `<span style="color:${item.series.color}">●</span> ${escapeHtml(name)}: <strong>${fmtNumber(item.point.value,2)} ${escapeHtml(unit)}</strong>`;
+    }).join("<br>");
+    tooltip.innerHTML=title+fmtDate(chosenTime)+"<br>"+body;
+    tooltip.style.display="block";
+    const wrap=tooltip.parentElement.getBoundingClientRect();
+    let left=ev.clientX-wrap.left+12;
+    let top=ev.clientY-wrap.top-35;
+    if (left>wrap.width-250) left-=250;
+    tooltip.style.left=Math.max(3,left)+"px";
+    tooltip.style.top=Math.max(3,top)+"px";
+  });
+  area.addEventListener("mouseleave",()=>{
+    tooltip.style.display="none";
+    line.style.display="none";
+  });
+}
+
+// ------------------------------------------------------------
+// STATISTICS BY PROBE DEPTH
+// ------------------------------------------------------------
+
+function updateStatistics(rows, depths) {
+  const tbody = $("depthStatsTable").querySelector("tbody");
+  if (!depths.length) {
+    tbody.innerHTML = '<tr><td colspan="6">No soil-moisture records are available for this selected period.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = depths.map(depth => {
+    const values = rows.filter(row => Number(row.depth_cm) === depth && row.moisture_value !== null)
+      .sort((a,b) => a.obs_time - b.obs_time);
+    const colorKey = `<span class="series-key" style="background:${DEPTH_CONFIG[depth].color}" title="${DEPTH_CONFIG[depth].label} probe series"></span>`;
+    if (!values.length) {
+      return `<tr><td>${colorKey}</td><td colspan="5">No readings in this window</td></tr>`;
+    }
+    const numbers = values.map(row => row.moisture_value * 100);
+    const latest = numbers[numbers.length - 1];
+    const minimum = Math.min(...numbers);
+    const maximum = Math.max(...numbers);
+    const range = maximum - minimum;
+    return `<tr><td>${colorKey}</td><td>${latest.toFixed(1)}%</td><td>${minimum.toFixed(1)}%</td><td>${maximum.toFixed(1)}%</td><td>${range.toFixed(1)} pp</td><td>${values.length.toLocaleString()}</td></tr>`;
+  }).join("");
+}
+
+// ------------------------------------------------------------
+// RENDER ALL CHARTS
+// ------------------------------------------------------------
+
+function renderAll(rows) {
+  observations=rows;
+  weatherRows=buildWeatherRows(rows);
+  renderMoistureChart(rows);
+  renderWeatherCharts(weatherRows);
+}
+
+// ------------------------------------------------------------
+// REFRESH SELECTED STATION
+// ------------------------------------------------------------
+
+async function refreshSelectedStation() {
+  if (!selectedStation) return;
+  const requestId=++observationRequestId;
+  const stationId=String(selectedStation.StationID);
+  const provider=String(selectedStation.Provider || "TWDB");
+  requestInProgress=true;
+  clearMessage();
+  $("refreshNote").textContent="Updating…";
+  try {
+    if (periodMode!=="custom") {
+      periodEnd=Date.now();
+      periodStart=periodEnd-periodDays(periodMode)*86400000;
+    }
+    const safeId=stationId.replace(/'/g,"''");
+    const safeProvider=provider.replace(/'/g,"''");
+    const stationRows=await queryFeatures(STATION_LAYER,{
+      where:"StationID = '"+safeId+"' AND Provider = '"+safeProvider+"'",
+      outFields:"OBJECTID,StationID,Provider,StationName,County,ProbeCount,MinDepth_cm,MaxDepth_cm,Obs_Time",
+      returnGeometry:"false"
+    });
+    if (requestId!==observationRequestId) return;
+    if (stationRows.length) {
+      selectedStation=stationRows[0];
+      updateStationDetails(selectedStation);
+    }
+    const rows=await loadObservations(stationId,provider,periodStart,periodEnd);
+    if (requestId!==observationRequestId) return;
+    renderAll(rows);
+    const checked=new Intl.DateTimeFormat("en-US",{timeZone:TIME_ZONE,hour:"numeric",minute:"2-digit"}).format(new Date());
+    $("refreshNote").textContent="Last checked "+checked+" CT";
+    if (!rows.length) {
+      const diagnostic = lastObservationDiagnostic || {};
+      let detail = "No observations were returned for the selected time period.";
+      if (diagnostic.stationRecords === 0) {
+        detail += " No observation records were found for StationID " + stationId + " in the public table.";
+      } else if (diagnostic.latestAvailable) {
+        detail += " The latest matching table observation is " + fmtDate(diagnostic.latestAvailable) + ".";
+        if (diagnostic.providers && diagnostic.providers.length) {
+          detail += " Provider values found: " + diagnostic.providers.join(", ") + ".";
+        }
+      }
+      detail += " The station point may still show its latest current conditions.";
+      showMessage(detail);
+    }
+  } catch(err) {
+    if (requestId!==observationRequestId) return;
+    showMessage("Unable to retrieve soil moisture observations: "+err.message+" Confirm that the public ArcGIS service allows queries and that the selected date range contains records.",true);
+    $("refreshNote").textContent="Update failed";
+  } finally {
+    if (requestId===observationRequestId) requestInProgress=false;
+  }
+}
+
+// ------------------------------------------------------------
+// PERIOD SELECTION
+// ------------------------------------------------------------
+
+function setActivePeriodButton(id) {
+  ["btn24","btn7","btn30","btnCustom"].forEach(buttonId=>$(buttonId).classList.remove("active"));
+  $(id).classList.add("active");
+}
+
+async function selectPeriod(mode) {
+  const now=Date.now();
+  periodMode=mode;
+  periodEnd=now;
+  periodStart=now-periodDays(mode)*86400000;
+  setActivePeriodButton(mode==="24"?"btn24":mode==="7"?"btn7":"btn30");
+  $("customControls").classList.remove("open");
+  await refreshSelectedStation();
+}
+
+function openCustomRange() {
+  setActivePeriodButton("btnCustom");
+  $("customControls").classList.add("open");
+  if (!$("customStart").value) $("customStart").value=localDateTimeValue(new Date(Date.now()-24*3600000));
+  if (!$("customEnd").value) $("customEnd").value=localDateTimeValue(new Date());
+}
+
+async function applyCustomRange() {
+  const startValue=$("customStart").value;
+  const endValue=$("customEnd").value;
+  if (!startValue||!endValue) { showMessage("Please select both a start date and an end date."); return; }
+  const start=new Date(startValue).getTime();
+  const end=new Date(endValue).getTime();
+  if (!Number.isFinite(start)||!Number.isFinite(end)||start>=end) { showMessage("The custom start date must be earlier than the end date."); return; }
+  if (end>Date.now()+60000) { showMessage("The custom end date cannot be in the future."); return; }
+  if (end-start>MAX_RANGE_DAYS*86400000) { showMessage("Custom date ranges cannot exceed 366 days."); return; }
+  periodMode="custom"; periodStart=start; periodEnd=end;
+  setActivePeriodButton("btnCustom");
+  $("customControls").classList.add("open");
+  await refreshSelectedStation();
+}
+
+// ------------------------------------------------------------
+// EXPORTS
+// ------------------------------------------------------------
+
+function safeFilename(value) {
+  return String(value||"soil-moisture-station").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").toLowerCase()||"soil-moisture-station";
+}
+
+function downloadBlob(blob,filename) {
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url; link.download=filename;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function svgToPng(svgId,title,filename) {
+  const svg=$(svgId);
+  if (!svg || !observations.length) { showMessage("There are no observations in the selected range to export."); return; }
+  const clone=svg.cloneNode(true);
+  clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+  clone.setAttribute("width","1800"); clone.setAttribute("height","600");
+  const style=document.createElementNS("http://www.w3.org/2000/svg","style");
+  style.textContent=".gridline{stroke:#e6ecef;stroke-width:1}.axis-label{fill:#687985;font:11px Arial}.series-line,.weather-line{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}.hover-line{stroke:#607785;stroke-width:1;stroke-dasharray:4 4}";
+  clone.insertBefore(style,clone.firstChild);
+  const svgText=new XMLSerializer().serializeToString(clone);
+  const url=URL.createObjectURL(new Blob([svgText],{type:"image/svg+xml;charset=utf-8"}));
+  const img=new Image();
+  img.onload=()=>{
+    const canvas=document.createElement("canvas"); canvas.width=1800; canvas.height=690;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="#17354b"; ctx.font="bold 28px Arial"; ctx.fillText(title,50,48);
+    ctx.fillStyle="#657783"; ctx.font="16px Arial";
+    ctx.fillText((selectedStation?.StationName||"Soil Moisture Station")+" · Station "+(selectedStation?.StationID||""),50,78);
+    ctx.drawImage(img,0,100,1800,600);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(blob=>blob?downloadBlob(blob,filename):showMessage("The browser could not create the PNG image.",true),"image/png");
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);showMessage("The chart could not be converted to PNG in this browser.",true);};
+  img.src=url;
+}
+
+function csvCell(value) {
+  const textValue=value===null||value===undefined?"":String(value);
+  return '"'+textValue.replace(/"/g,'""')+'"';
+}
+
+function exportCsv() {
+  if (!observations.length) { showMessage("There are no observations in the selected range to export.",true); return; }
+  const headers=["StationName","StationID","Provider","Obs_Time_Central","Depth_cm","MoistureValue_m3_m3","MoisturePercent_VWC","Temperature_API","Temperature_F_display","Humidity_percent","Wind_Speed_API","Wind_Speed_mph_display","Wind_Direction_degrees","Solar_Radiation_W_m2","Air_Pressure_mb","Precip_API_value","ProbeID"];
+  const rows=[headers.join(",")];
+  observations.forEach(r=>{
+    const temp=r.temperature;
+    const wind=r.wind_speed;
+    rows.push([
+      selectedStation?.StationName,selectedStation?.StationID,r.Provider,fmtDate(r.obs_time),r.depth_cm,
+      r.moisture_value,r.moisture_value===null?null:r.moisture_value*100,
+      temp,temp===null?null:(temp*9/5)+32,r.humidity,wind,wind===null?null:wind*2.236936,
+      r.wind_direction,r.solar_radiation,r.air_pressure,r.precip,r.ProbeID
+    ].map(csvCell).join(","));
+  });
+  downloadBlob(new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"}),safeFilename(selectedStation?.StationName)+"-soil-moisture-observations.csv");
+}
+
+function chartSvgDataUri(svgId) {
+  const clone=$(svgId).cloneNode(true);
+  clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+  const style=document.createElementNS("http://www.w3.org/2000/svg","style");
+  style.textContent=".gridline{stroke:#e6ecef;stroke-width:1}.axis-label{fill:#687985;font:11px Arial}.series-line,.weather-line{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}";
+  clone.insertBefore(style,clone.firstChild);
+  const markup=new XMLSerializer().serializeToString(clone);
+  return "data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(markup)));
+}
+
+function exportSummaryReport() {
+  if (!selectedStation||!observations.length) { showMessage("Load a station and at least one observation before creating the summary report.",true); return; }
+  const logo="https://bcragd1.maps.arcgis.com/sharing/rest/content/items/ab8c83d2fa3e4425b63dc759ff7227b0/data";
+  const moistureSelected = isMoistureSelected();
+  const moistureImage = moistureSelected ? chartSvgDataUri("moistureChart") : null;
+  const weatherImages=selectedWeatherParameters().map(key=>({label:WEATHER_CONFIG[key].label,src:chartSvgDataUri("weatherChart_"+key)})).filter(item=>item.src);
+  const depthRows=moistureSelected ? [5,10,20,50].map(depth=>{
+    const values=observations.filter(r=>Number(r.depth_cm)===depth&&r.moisture_value!==null).map(r=>r.moisture_value*100);
+    if (!values.length) return "";
+    const minimum=values.reduce((a,b)=>Math.min(a,b),Infinity);
+    const maximum=values.reduce((a,b)=>Math.max(a,b),-Infinity);
+    const range=maximum-minimum;
+    return `<tr><td>${depth} cm</td><td>${minimum.toFixed(1)}%</td><td>${maximum.toFixed(1)}%</td><td>${range.toFixed(1)} pp</td><td>${values.length}</td></tr>`;
+  }).join("") : "";
+  const moistureSection = moistureSelected ? `<h2>Soil Moisture by Probe Depth</h2><img class="chart" src="${moistureImage}" alt="Soil moisture time series"><h2>Soil Moisture Statistics</h2><table class="statistics-table"><thead><tr><th>Depth</th><th>Minimum</th><th>Maximum</th><th>Range</th><th>Records</th></tr></thead><tbody>${depthRows}</tbody></table>` : "";
+  const weatherSection=weatherImages.map(item=>`<h2>${escapeHtml(item.label)}</h2><img class="chart" src="${item.src}" alt="${escapeHtml(item.label)} chart">`).join("");
+  const report=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BCRAGD Soil Moisture Summary</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#20313d;font:13px Arial,sans-serif}.sheet{max-width:1050px;margin:24px auto;background:#fff;padding:28px 34px;box-shadow:0 2px 14px #0001}header{display:flex;align-items:center;gap:18px;background:#17354b;color:#fff;padding:18px 20px;border-radius:8px}header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#fff}h1{font-size:22px;margin:0 0 5px}header p{margin:0 0 4px;opacity:.85;font-size:11px}h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}.meta{margin-top:10px;color:#657783;font-size:11px;line-height:1.6}.chart{display:block;width:100%;border:1px solid #e1e7eb;border-radius:6px;margin:8px 0 16px}.statistics-table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:12px}.statistics-table th,.statistics-table td{text-align:left;padding:9px 12px;border-bottom:1px solid #e3e9ec}.note{font-size:10px;color:#657783;line-height:1.5;margin-top:18px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;box-shadow:none;padding:12mm}}@media(max-width:650px){.sheet{margin:0;padding:15px}header{align-items:flex-start}header img{width:48px;height:48px}}</style></head><body><div class="sheet"><header><img src="${logo}" alt="BCRAGD seal"><div><h1>Soil Moisture Monitoring Summary</h1><p>BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</p><p>Prepared ${fmtDate(Date.now())}</p></div></header><div class="meta"><strong>${escapeHtml(selectedStation.StationName||"Soil Moisture Station")}</strong><br>TWDB · Station ${escapeHtml(selectedStation.StationID)} · ${escapeHtml(selectedStation.County||"County not reported")} County<br>Selected period: ${fmtDate(periodStart)} to ${fmtDate(periodEnd)} · ${observations.length.toLocaleString()} depth observations</div>${moistureSection}${weatherSection}<p class="note">Data are provisional. Soil moisture is displayed as volumetric water content. Air temperature and wind speed are converted for display; precipitation is shown as the raw API field value because the API field unit has not yet been confirmed. Weather values may repeat on separate depth records and are deduplicated by timestamp for charting.</p></div></body></html>`;
+  downloadBlob(new Blob([report],{type:"text/html;charset=utf-8"}),safeFilename(selectedStation.StationName)+"-BCRAGD-soil-moisture-summary.html");
+}
+
+// ------------------------------------------------------------
+// EVENT LISTENERS
+// ------------------------------------------------------------
+
+$("stationSelect").addEventListener("change",async ev=>{
+  const station=stations.find(s=>String(s.StationID)===String(ev.target.value));
+  if (!station) return;
+  selectedStation=station;
+  updateStationDetails(selectedStation);
+  await refreshSelectedStation();
+});
+
+$("btn24").addEventListener("click",()=>selectPeriod("24"));
+$("btn7").addEventListener("click",()=>selectPeriod("7"));
+$("btn30").addEventListener("click",()=>selectPeriod("30"));
+$("btnCustom").addEventListener("click",openCustomRange);
+$("applyCustom").addEventListener("click",applyCustomRange);
+
+document.querySelectorAll('#weatherOptions input[type="checkbox"]').forEach(input=>{
+  input.addEventListener("change",()=>{
+    if (input.value === "soilMoisture") {
+      renderMoistureChart(observations);
+    } else {
+      renderWeatherCharts(weatherRows);
+    }
+  });
+});
+
+$("exportMoisturePng").addEventListener("click",()=>{
+  if (!isMoistureSelected()) { showMessage("Select Soil moisture in the parameter list before exporting its chart."); return; }
+  svgToPng("moistureChart","Soil Moisture by Probe Depth",safeFilename(selectedStation?.StationName)+"-soil-moisture.png");
+});
+$("exportWeatherPng").addEventListener("click",()=>{
+  const selected=selectedWeatherParameters();
+  if (!selected.length) { showMessage("Select one or more weather parameters before exporting weather charts."); return; }
+  selected.forEach(key=>svgToPng("weatherChart_"+key,WEATHER_CONFIG[key].label,safeFilename(selectedStation?.StationName)+"-"+key+".png"));
+});
+$("exportCsv").addEventListener("click",exportCsv);
+$("exportReport").addEventListener("click",exportSummaryReport);
+["exportMoisturePng","exportWeatherPng","exportCsv","exportReport"].forEach(id=>$(id).addEventListener("click",()=>{$("exportMenu").open=false;}));
+
+// ------------------------------------------------------------
+// INITIALIZE / AUTO REFRESH
+// ------------------------------------------------------------
+
+async function initialize() {
+  try {
+    await loadStations();
+    refreshTimer=setInterval(()=>{
+      if (selectedStation) refreshSelectedStation();
+    },REFRESH_MS);
+  } catch(err) {
+    $("loading").style.display="none";
+    showMessage("Could not load the public soil moisture station list: "+err.message+" Confirm that the public ArcGIS feature service allows queries and that the browser can reach ArcGIS Online.",true);
+    $("stationSelect").disabled=true;
+    $("stationSelect").innerHTML="<option>Unable to load stations</option>";
+  }
+}
+
+initialize();
+
+})();
+</script>
+</body>
+</html>
