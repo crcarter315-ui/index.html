@@ -514,8 +514,8 @@ function updateStationDetails(station) {
   const age = Date.now() - obsTime;
   let kind = "unavailable";
   if (Number.isFinite(obsTime) && obsTime > 0) {
-    if (age <= 30 * 60000) kind = "current";
-    else if (age <= 90 * 60000) kind = "delayed";
+   if (age <= 90 * 60000) kind = "current";
+else if (age <= 180 * 60000) kind = "delayed";
   }
   setChip($("dataStatus"), kind === "current" ? "Current" : kind === "delayed" ? "Delayed" : "Unavailable", kind);
 }
