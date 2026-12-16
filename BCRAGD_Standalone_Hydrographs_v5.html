@@ -608,34 +608,28 @@
       returnGeometry:"false",
       orderByFields:"gage_name ASC"
     });
-    // Requested dropdown order. Use exact service gage IDs rather than
-    // name fragments, which can overlap (e.g. Hondo near Tarpley and
-    // Middle Verde near Bandera).
-    const displayOrder = [
-      "08178861",                 // North Prong
-      "08178871",                 // West Prong
-      "0817887350",               // Patterson
-      "DATASPHERE-RangerCrossing",// Ranger
-      "DATASPHERE-TarpleyCrossing",// Tarpley
-      "08178880",                 // Bandera
-      "OTT-2609",                 // Mason Creek
-      "08178980",                 // English
-      "08179500",                 // Medina Lake
-      "08200977",                 // Middle Verde Creek
-      "08200000",                 // Hondo Creek
-      "08201500",                 // Seco Creek
-      "08197910",                 // Sabinal at FM 187
-      "08197936",                 // Sabinal below Mill Creek
-      "08197970"                  // Utopia
-    ];
-    const displayRank = new Map(displayOrder.map((id, index) => [id.toLowerCase(), index]));
-    gages = rows.filter(g => g.gage_id).sort((a,b) => {
-      const idA = String(a.gage_id).trim().toLowerCase();
-      const idB = String(b.gage_id).trim().toLowerCase();
-      const rankA = displayRank.has(idA) ? displayRank.get(idA) : displayOrder.length;
-      const rankB = displayRank.has(idB) ? displayRank.get(idB) : displayOrder.length;
-      if (rankA !== rankB) return rankA - rankB;
-      return String(a.gage_name || a.gage_id).localeCompare(String(b.gage_name || b.gage_id));
+    // Sort the dropdown using the wateralert text field maintained in the
+    // public gage layer. Values are zero-padded (01, 02, ...), so a text
+    // comparison sorts them in the intended numeric order. Blank values
+    // are placed last; duplicate values are ordered by gage name.
+    gages = rows.filter(g => g.gage_id).sort((a, b) => {
+      const aSort = String(a.wateralert ?? "").trim();
+      const bSort = String(b.wateralert ?? "").trim();
+
+      if (!aSort && !bSort) {
+        return String(a.gage_name || a.gage_id).localeCompare(
+          String(b.gage_name || b.gage_id)
+        );
+      }
+      if (!aSort) return 1;
+      if (!bSort) return -1;
+
+      const order = aSort.localeCompare(bSort);
+      if (order !== 0) return order;
+
+      return String(a.gage_name || a.gage_id).localeCompare(
+        String(b.gage_name || b.gage_id)
+      );
     });
     if (!gages.length) throw new Error("The public gage layer returned no stations.");
     const select = $("gageSelect");
