@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BCRAGD | Groundwater Monitoring</title>
+<style>
+  :root {
+    --navy:#17354b; --blue:#247fae; --blue-light:#eaf4f8;
+    --ink:#20313d; --muted:#657783; --line:#d9e2e7;
+    --paper:#f4f7f8; --white:#fff; --green:#28764b;
+    --amber:#a66a12; --red:#a63e38; --compare:#8055a5;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink);
+         font-family:Arial,Helvetica,sans-serif; }
+  .page { max-width:1120px; margin:0 auto; padding:24px 18px 36px; }
+    header {
+    background: var(--navy);
+    color: white;
+    padding: 23px 25px;
+    border-radius: 12px 12px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .header-logo {
+    height: 72px;
+    width: 72px;
+    object-fit: cover;
+    background: var(--white);
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .eyebrow { font-size:11px; letter-spacing:1.25px; opacity:.82; font-weight:700; }
+  h1 { margin:7px 0 4px; font-size:25px; font-weight:700; }
+  .subtitle { font-size:13px; opacity:.85; }
+  main { background:white; border:1px solid var(--line); border-top:0;
+         border-radius:0 0 12px 12px; padding:22px; }
+  .toolbar { display:flex; align-items:end; gap:14px; flex-wrap:wrap; margin-bottom:18px; }
+  label { display:block; font-size:12px; font-weight:700; color:#536570; margin-bottom:7px; }
+  select { min-width:280px; max-width:100%; padding:11px 36px 11px 12px;
+           border:1px solid #bdcbd3; border-radius:7px; background:white;
+           color:var(--ink); font-size:14px; }
+  button { border:1px solid #c7d5dc; background:#fff; color:var(--navy);
+           padding:10px 15px; border-radius:7px; font-size:13px; font-weight:700; cursor:pointer; }
+  button.active { color:white; background:var(--blue); border-color:var(--blue); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .periods { display:flex; gap:7px; }
+  .spacer { flex:1; }
+  .custom-range-toolbar { display:flex; align-items:end; gap:9px; flex-wrap:wrap; margin:0 0 14px; }
+  .custom-range-toolbar[hidden] { display:none !important; }
+  .export-menu { position:relative; display:flex; justify-content:flex-end; margin:0 0 14px; }
+  .export-menu > summary { list-style:none; cursor:pointer; display:inline-block; border:1px solid #c7d5dc; background:#fff; color:var(--navy); padding:5px 8px; border-radius:6px; font-size:10px; line-height:1.2; font-weight:700; }
+  .export-menu > summary::-webkit-details-marker { display:none; }
+  .export-menu[open] > summary { background:var(--blue-light); border-color:var(--blue); }
+  .export-menu-options { position:absolute; z-index:20; right:0; top:calc(100% + 6px); min-width:205px; display:grid; gap:5px; padding:8px; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px #17354b20; }
+  .export-menu-options button { width:100%; text-align:left; font-size:11px; padding:9px 11px; }
+  .export-menu-options .report-button { background:#fff; border-color:#c7d5dc; color:var(--navy); }
+  .legend-item[hidden] { display:none !important; }
+  .custom-range-toolbar input { min-width:150px; padding:10px 9px; border:1px solid #bdcbd3; border-radius:7px; color:var(--ink); font:13px Arial, sans-serif; }
+  .custom-range-toolbar label { margin-bottom:6px; }
+  .range-help { color:var(--muted); font-size:11px; padding:0 0 10px 3px; }
+  .legend-swatch.flood-action { height:10px; background:rgba(255,255,0,.38); border:1px solid #c5b900; }
+  .legend-swatch.flood-minor { height:10px; background:rgba(255,165,0,.30); border:1px solid #d88a00; }
+  .legend-swatch.flood-moderate { height:10px; background:rgba(255,0,0,.22); border:1px solid #d22; }
+  .legend-swatch.flood-major { height:10px; background:rgba(128,0,128,.20); border:1px solid #8055a5; }
+  .legend-swatch.threshold { height:0; background:transparent; border-top:2px dashed #c43d36; }
+  .legend-swatch.bankfull { height:0; background:transparent; border-top:2px dotted #c17a16; }
+  .flood-band { stroke:none; }
+  .unavailable-band { fill:#87949c; fill-opacity:.20; stroke:none; }
+  .legend-swatch.unavailable {
+    width:20px; height:10px; background:rgba(135,148,156,.22);
+    border:1px solid #87949c; border-radius:2px;
+  }
+  @media(max-width:650px) {
+    .custom-range-toolbar > div { flex:1 1 42%; }
+    .custom-range-toolbar input { width:100%; min-width:0; }
+    .range-help { width:100%; padding:0; }
+    .export-menu { justify-content:flex-start; }
+    .export-menu-options { left:0; right:auto; }
+  }
+  .refresh-note { font-size:11px; color:var(--muted); padding-bottom:10px; }
+  .chart-title-group { display:flex; flex-direction:column; gap:5px; min-width:0; }
+  .chart-title-row { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  .chart-gage-id { color:var(--muted); font-size:11px; }
+  .provider-line { color:var(--muted); font-size:11px; }
+  .current-stage-inline { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-top:3px; }
+  .current-stage-label { color:var(--muted); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.45px; }
+  .current-stage-value { color:var(--navy); font-size:17px; font-weight:700; }
+  .current-stage-time { color:var(--muted); font-size:10px; }
+  .status-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 8px; }
+  .qc-inline-message { color:var(--muted); font-size:11px; line-height:1.4; }
+  .status-chip { display:inline-flex; gap:6px; align-items:center; border-radius:20px;
+                 background:#eef2f4; color:#455762; padding:6px 10px; font-size:11px; }
+  .status-chip.current { background:#e8f4ed; color:var(--green); }
+  .status-chip.delayed { background:#fff4df; color:var(--amber); }
+  .status-chip.unavailable { background:#faeae8; color:var(--red); }
+  .status-chip.pass { background:#e8f4ed; color:var(--green); }
+  .status-chip.review { background:#fff4df; color:#946200; }
+  .chart-card { border:1px solid var(--line); border-radius:10px; padding:16px 14px 10px; }
+  .range-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 7px; }
+  .range-stat { background:#f6f9fa; border:1px solid #e2e9ed; border-radius:7px; padding:5px 10px; }
+  .range-stat-label { color:var(--muted); text-transform:uppercase; letter-spacing:.45px; font-size:9px; font-weight:700; }
+  .range-stat-value { color:var(--navy); font-size:16px; font-weight:700; margin-top:2px; }
+  .chart-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  h2 { margin:0; font-size:16px; color:var(--navy); }
+  .chart-units { color:var(--muted); font-size:11px; }
+  .discharge-panel { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+  .discharge-panel[hidden] { display:none !important; }
+  #dischargeChart { display:block; width:100%; height:300px; margin-top:8px; }
+  .discharge-line { fill:none; stroke:#28764b; stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; }
+  .discharge-hover-line { stroke:#6c8797; stroke-width:1; stroke-dasharray:4 4; }
+  .discharge-hover-dot { fill:#28764b; stroke:white; stroke-width:2; }
+  .discharge-legend { display:flex; gap:7px; align-items:center; color:var(--muted); font-size:11px; padding:7px 5px 2px; }
+  .discharge-swatch { display:inline-block; width:20px; height:3px; background:#28764b; border-radius:2px; }
+  .discharge-note { color:var(--muted); font-size:11px; margin-top:6px; }
+  #chartWrap { position:relative; width:100%; min-height:300px; margin-top:8px; }
+  #chart { display:block; width:100%; height:300px; overflow:visible; }
+  .gridline { stroke:#e6ecef; stroke-width:1; }
+  .axis-label { fill:#687985; font-size:11px; }
+  .stage-line { fill:none; stroke:var(--blue); stroke-width:2.8; stroke-linecap:round; stroke-linejoin:round; }
+  .comparison-line { fill:none; stroke:var(--compare); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:7 4; }
+  .threshold-line { stroke:#c43d36; stroke-width:2.2; stroke-dasharray:9 6; }
+  .threshold-label { fill:#a8322c; font-size:11px; font-weight:700; }
+  .bankfull-line { stroke:#c17a16; stroke-width:2.2; stroke-dasharray:3 5; }
+  .bankfull-label { fill:#9a5b08; font-size:11px; font-weight:700; }
+  .threshold-toggle { padding:8px 12px; font-size:11px; white-space:nowrap; }
+  .threshold-toggle.active { color:#fff; background:#b83b35; border-color:#b83b35; }
+  .bankfull-toggle.active { color:#fff; background:#a96812; border-color:#a96812; }
+  .threshold-toggle:disabled { opacity:.48; cursor:not-allowed; }
+  .hover-line { stroke:#6c8797; stroke-width:1; stroke-dasharray:4 4; }
+  .hover-dot { fill:var(--blue); stroke:white; stroke-width:2; }
+  #tooltip { position:absolute; display:none; pointer-events:none; z-index:2;
+             top:10px; right:10px; left:auto; max-width:min(310px, calc(100% - 20px));
+             white-space:normal; background:#17354b; color:white; padding:8px 10px;
+             border-radius:6px; font-size:11px; line-height:1.5; box-shadow:0 3px 12px #0002; }
+  .chart-slider-wrap { margin:10px 0 8px; padding:10px 0 8px;
+                       background:#f6f9fa; border:1px solid #e2e9ed; border-radius:8px; }
+  .chart-slider-labels { display:flex; justify-content:space-between; align-items:center;
+                         gap:10px; flex-wrap:wrap; margin:0 12px 7px; }
+  .chart-slider-labels label { margin:0; font-size:9px; letter-spacing:.45px; }
+  #sliderReadout, #dischargeSliderReadout { color:var(--navy); font-size:11px; font-weight:700; }
+  #chartSlider, #dischargeSlider { display:block; width:calc(87.333% + 16px); height:28px;
+                 margin:0 0 0 calc(10% - 8px); cursor:pointer;
+                 accent-color:var(--blue); touch-action:pan-y; }
+  #chartSlider::-webkit-slider-runnable-track, #dischargeSlider::-webkit-slider-runnable-track { height:6px; border-radius:4px; }
+  #chartSlider::-moz-range-track, #dischargeSlider::-moz-range-track { height:6px; border-radius:4px; }
+  #chartSlider::-webkit-slider-thumb, #dischargeSlider::-webkit-slider-thumb { width:16px; height:16px; margin-top:-5px; }
+  #chartSlider::-moz-range-thumb, #dischargeSlider::-moz-range-thumb { width:16px; height:16px; }
+  #chartSlider:disabled, #dischargeSlider:disabled { opacity:.45; cursor:default; }
+  .chart-footer { display:flex; justify-content:space-between; gap:10px; color:var(--muted);
+                  font-size:11px; padding:2px 5px 4px; flex-wrap:wrap; }
+  .chart-legend { display:flex; gap:14px; flex-wrap:wrap; align-items:center; padding:7px 5px 2px; color:var(--muted); font-size:11px; }
+  .legend-item { display:inline-flex; align-items:center; gap:6px; }
+  .legend-swatch { width:20px; height:3px; display:inline-block; border-radius:2px; background:var(--blue); }
+  .legend-swatch.compare { height:0; border-top:3px dashed var(--compare); background:transparent; }
+  .compare-controls { display:none; margin-top:10px; padding:12px; border:1px solid var(--line); border-radius:8px; background:#f8fafb; }
+  .compare-controls.open { display:block; }
+  .compare-controls-inner { display:flex; align-items:end; gap:9px; flex-wrap:wrap; }
+  .compare-controls select { min-width:240px; }
+  .compare-note { color:var(--muted); font-size:11px; line-height:1.45; margin-top:8px; }
+  .compare-remove { color:#8b3430; border-color:#e2c4c1; }
+  .qc-section { margin-top:12px; }
+  .rain-toggle-row { display:flex; justify-content:flex-end; align-items:center; gap:8px; margin:10px 0 0; }
+  .rain-card { margin-top:10px; border:1px solid var(--line); border-radius:10px; padding:16px 14px 10px; }
+  .rain-total { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:10px 0 6px; }
+  .rain-total-box { background:#f6f9fa; border:1px solid #e2e9ed; border-radius:7px; padding:8px 12px; min-width:150px; }
+  .rain-total-label { color:var(--muted); text-transform:uppercase; letter-spacing:.45px; font-size:9px; font-weight:700; }
+  .rain-total-value { color:var(--navy); font-size:20px; font-weight:700; margin-top:3px; }
+  .rain-gauge-name { color:var(--muted); font-size:11px; }
+  #rainChart { display:block; width:100%; height:230px; margin-top:8px; }
+  .rain-bar { fill:#4d9ac2; }
+  .rain-bar:hover { fill:#246f99; }
+  .rain-note { display:none; padding:8px 10px; margin:8px 0 4px; border-radius:6px; background:#fff4df; color:#79520f; font-size:11px; line-height:1.45; }
+  .rain-footer { display:flex; justify-content:space-between; gap:10px; color:var(--muted); font-size:11px; padding:2px 5px 4px; flex-wrap:wrap; }
+  .info-panel { margin-top:8px; border:1px solid var(--line); border-radius:9px; padding:14px 15px; }
+  .info-title { font-size:13px; font-weight:700; color:var(--navy); margin-bottom:8px; }
+  .info-text { color:#52636e; font-size:12px; line-height:1.55; }
+  .disclaimer { text-align:center; color:#687985; font-size:11px; font-style:italic; margin:18px 0 2px; }
+  @media(max-width:650px) { .custom-range-toolbar button { flex:1 1 auto; } }
+  .source { text-align:center; color:#87949c; font-size:10px; margin-top:8px; }
+  .message { display:none; padding:12px 14px; margin:12px 0; border-radius:7px;
+             background:#fff4df; color:#79520f; font-size:12px; line-height:1.5; }
+  .message.error { background:#faeae8; color:#87332e; }
+  .loading { color:var(--muted); font-size:13px; padding:25px 5px; }
+  @media(max-width:650px) {
+    .page { padding:10px 8px 22px; }
+    header { padding:19px 17px; }
+    h1 { font-size:21px; }
+    main { padding:15px 12px; }
+    .range-stats { gap:6px; }
+    .range-stat { padding:5px 7px; }
+    .range-stat-value { font-size:14px; }
+    select { width:100%; min-width:0; }
+    .toolbar > div:first-child { width:100%; }
+    #chart { height:250px; }
+    #chartWrap { min-height:250px; }
+  }
+</style>
+</head>
+<body>
+<div class="page"><header><img src="https://bcragd1.maps.arcgis.com/sharing/rest/content/items/ab8c83d2fa3e4425b63dc759ff7227b0/data" alt="Bandera County River Authority and Groundwater District Seal" class="header-logo"><div>
+<div class="eyebrow">BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</div>
+<h1>Groundwater Monitoring</h1><div class="subtitle">Monitor well water levels and recent observations</div></div></header>
+<main>
+<div class="toolbar"><div><label for="well">SELECT A MONITOR WELL</label><select id="well" disabled><option>Loading monitor wells…</option></select></div>
+<div><label>HYDROGRAPH PERIOD</label><div class="periods"><button data-h="24">24 Hours</button><button data-h="168">7 Days</button><button data-h="720" class="active">30 Days</button><button id="customBtn">Custom</button></div></div>
+<div class="spacer"></div><div class="refresh-note" id="note">Connecting to monitoring data…</div></div>
+<div class="custom-range-toolbar" id="custom" hidden><div><label for="d1">START DATE</label><input type="date" id="d1"></div><div><label for="d2">END DATE</label><input type="date" id="d2"></div><button id="apply">Load Custom Range</button><button id="cancel">Cancel</button><span class="range-help">Choose any date range up to 1 year. Dates use Central Time.</span></div>
+<details class="export-menu"><summary>Export ▾</summary><div class="export-menu-options"><button id="png">Hydrograph PNG</button><button id="csv">Observation CSV</button><button id="report">BCRAGD Summary Report</button></div></details>
+<div id="message" class="message"></div>
+<div class="chart-card"><div class="chart-head"><div class="chart-title-group"><h2 id="title">Monitor Well</h2><div class="provider-line" id="provider">—</div>
+<div class="current-stage-inline"><span class="current-stage-label" id="curLabel">Latest depth to water</span><span class="current-stage-value" id="cur">—</span><span class="current-stage-time" id="curTime"></span></div></div>
+<div class="periods"><button class="threshold-toggle active" data-m="depth_to_water">Depth to Water</button><button class="threshold-toggle" data-m="groundwater_elev">Elevation</button></div></div>
+<div class="compare-controls open"><div class="compare-controls-inner"><div><label for="cmp">COMPARE WITH OTHER WELLS (UP TO 3)</label><select id="cmp"></select></div><button id="add">Add to Hydrograph</button><button id="clear" class="compare-remove">Remove Comparisons</button></div><div class="compare-note">Elevation is usually the better view for comparing wells, because depth to water depends on each well’s land surface height.</div></div>
+<div class="range-stats"><div class="range-stat"><div class="range-stat-label">Minimum</div><div class="range-stat-value" id="min">—</div></div><div class="range-stat"><div class="range-stat-label">Maximum</div><div class="range-stat-value" id="max">—</div></div><div class="range-stat"><div class="range-stat-label">Range</div><div class="range-stat-value" id="range">—</div></div></div>
+<div id="chartWrap"><svg id="chart" viewBox="0 0 900 300" role="img" aria-label="Groundwater hydrograph"></svg><div id="tooltip"></div></div>
+<div class="chart-legend" id="legend"></div>
+<div class="chart-slider-wrap"><div class="chart-slider-labels"><label for="chartSlider">DRAG TO INSPECT OBSERVATIONS</label><span id="sliderReadout">Select a point on the chart</span></div><input id="chartSlider" type="range" min="0" max="0" value="0"></div>
+<div class="chart-footer"><span id="count">0 observations</span><span>Use the slider to inspect observations</span></div></div>
+<section class="qc-section"><div class="status-row"><span class="status-chip" id="qc">QA/QC status: —</span><span class="qc-inline-message" id="qcMsg"></span></div></section>
+<div class="disclaimer">This data is considered provisional.</div><div class="source">Data provided by BCRAGD public groundwater monitoring services.</div>
+</main></div>
+<script>
+// SET THIS to the URL of your Monitor Well observation layer or table, ending in its number.
+const OBS_URL = "PASTE_MONITOR_WELL_LAYER_URL_HERE";
+const $=id=>document.getElementById(id), COLORS=["#247fae","#8055a5","#28764b","#a66a12"], DASH=["","7 4","2 4","10 3 2 3"];
+const BAD=["review","unknown","fail","failed","reject","rejected","invalid"];
+let hours=720, custom=null, metric="depth_to_water", compare=[], series=[], times=[], seq=0, geo;
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const fmt=t=>new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});
+const num=v=>v==null?"—":Number(v).toFixed(2)+" ft";
+const good=r=>!BAD.includes(String(r.qc_status||"").trim().toLowerCase())&&r[metric]!=null;
+const label=()=>metric==="depth_to_water"?"Depth to water (ft)":"Groundwater elevation (ft)";
+function say(t){$("message").textContent=t||"";$("message").style.display=t?"block":"none";$("message").className="message error";}
+async function query(params){
+  const all=[];
+  for(let offset=0;;){
+    const res=await fetch(OBS_URL+"/query?"+new URLSearchParams({f:"json",resultOffset:offset,resultRecordCount:2000,...params}));
+    if(!res.ok) throw new Error("ArcGIS request failed (HTTP "+res.status+").");
+    const d=await res.json(); if(d.error) throw new Error(d.error.message);
+    const f=d.features||[]; all.push(...f.map(x=>x.attributes));
+    if(!d.exceededTransferLimit||!f.length) return all; offset+=f.length;
+  }
+}
+function central(day){ // Central midnight as epoch ms
+  const u=Date.parse(day+"T06:00:00Z");
+  const h=+new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",hour:"2-digit",hourCycle:"h23"}).format(u);
+  return u-h*3600000;
+}
+const stamp=t=>"TIMESTAMP '"+new Date(t).toISOString().slice(0,19).replace("T"," ")+"'";
+async function load(){
+  const id=$("well").value, my=++seq; if(!id) return;
+  const end=custom?central(custom[1])+86400000:Date.now(), start=custom?central(custom[0]):end-hours*3600000;
+  $("note").textContent="Loading observations…";
+  try{
+    const result=await Promise.all([id,...compare].map(async w=>({id:w,all:await query({where:`well_id='${w.replace(/'/g,"''")}' AND obs_time>=${stamp(start)} AND obs_time<=${stamp(end)}`,outFields:"*",orderByFields:"obs_time ASC,OBJECTID ASC"})})));
+    if(my!==seq) return;
+    series=result; say(""); geo={start,end}; render();
+    $("note").textContent="Updated "+fmt(Date.now())+" · refreshes every 5 minutes";
+  }catch(e){ if(my!==seq) return; series=[]; geo={start,end}; render(); say("Unable to load observations: "+e.message); $("note").textContent="Data unavailable"; }
+}
+function render(){
+  series.forEach(s=>s.rows=s.all.filter(good));
+  const main=series[0]||{id:$("well").value,all:[],rows:[]}, last=main.rows.at(-1), vals=main.rows.map(r=>+r[metric]);
+  $("title").textContent="Monitor Well "+main.id;
+  $("provider").textContent=[...new Set(main.all.map(r=>r.provider).filter(Boolean))].join(", ")||"Provider not reported";
+  $("curLabel").textContent="Latest "+label().replace(" (ft)","").toLowerCase();
+  $("cur").textContent=num(last?.[metric]); $("curTime").textContent=last?"Observation: "+fmt(last.obs_time)+(last.provider_status?" · "+last.provider_status:""):"Observation time unavailable";
+  const lo=vals.length?Math.min(...vals):null, hi=vals.length?Math.max(...vals):null;
+  $("min").textContent=num(lo); $("max").textContent=num(hi); $("range").textContent=num(vals.length?hi-lo:null);
+  $("count").textContent=main.rows.length+" observations";
+  const flagged=main.all.filter(r=>BAD.includes(String(r.qc_status||"").trim().toLowerCase())), f=flagged.at(-1);
+  $("qc").className="status-chip"+(f?" review":main.all.length?" pass":"");
+  $("qc").textContent=f?"🟡 Anomaly Detected — Flagged for Review":main.all.length?"✓ All configured QA/QC checks passed":"QA/QC status: —";
+  $("qcMsg").textContent=f?`${flagged.length} flagged, not plotted. Latest: ${fmt(f.obs_time)}. ${f.qc_reason||""}`:"";
+  $("legend").innerHTML=series.map((s,i)=>`<span class="legend-item"><span class="legend-swatch" style="height:0;background:none;border-top:3px ${i?"dashed":"solid"} ${COLORS[i]}"></span>${esc(s.id)}${s.rows.length?"":" (no data)"}</span>`).join("");
+  draw();
+}
+function draw(){
+  const W=900,H=300,L=90,R=24,T=18,B=48,all=series.flatMap(s=>s.rows), sl=$("chartSlider");
+  $("tooltip").style.display="none"; $("sliderReadout").textContent="Select a point on the chart";
+  times=[...new Set(all.map(r=>r.obs_time))].sort((a,b)=>a-b);
+  sl.max=Math.max(0,times.length-1); sl.value=sl.max; sl.disabled=!times.length;
+  if(!all.length){ geo.x=null; $("chart").innerHTML='<text x="450" y="145" text-anchor="middle" class="axis-label">No observations for this period.</text>'; return; }
+  let lo=Infinity,hi=-Infinity; all.forEach(r=>{lo=Math.min(lo,r[metric]);hi=Math.max(hi,r[metric]);});
+  const pad=(hi-lo)*.1||.5; lo-=pad; hi+=pad;
+  const x=t=>L+(t-geo.start)/(geo.end-geo.start)*(W-L-R);
+  // depth axis is inverted so a rising water level always moves up
+  const y=v=>{const p=(v-lo)/(hi-lo); return T+(metric==="depth_to_water"?p:1-p)*(H-T-B);};
+  Object.assign(geo,{x,y});
+  let o="";
+  for(let i=0;i<=5;i++){const v=lo+(hi-lo)*i/5; o+=`<line class="gridline" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="axis-label" x="${L-9}" y="${y(v)+4}" text-anchor="end">${v.toFixed(2)}</text>`;}
+  for(let i=0;i<=4;i++){const t=geo.start+(geo.end-geo.start)*i/4, l=new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",...(geo.end-geo.start<=90000000?{hour:"numeric"}:{month:"numeric",day:"numeric"})}); o+=`<line class="gridline" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H-B}"/><text class="axis-label" x="${x(t)}" y="${H-18}" text-anchor="middle">${l}</text>`;}
+  series.forEach((s,i)=>{
+    const gaps=s.rows.slice(1).map((r,k)=>r.obs_time-s.rows[k].obs_time).sort((a,b)=>a-b), limit=(gaps[Math.floor((gaps.length-1)/2)]||0)*3;
+    const d=s.rows.map((r,k)=>(k&&r.obs_time-s.rows[k-1].obs_time<=limit?"L":"M")+x(r.obs_time).toFixed(1)+","+y(r[metric]).toFixed(1)).join(" ");
+    o+=`<path d="${d}" fill="none" stroke="${COLORS[i]}" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="${DASH[i]}"/>`;
+    if(s.rows.length<60) s.rows.forEach(r=>o+=`<circle cx="${x(r.obs_time)}" cy="${y(r[metric])}" r="2.5" fill="${COLORS[i]}"/>`);
+  });
+  o+=`<text class="axis-label" transform="rotate(-90 18 135)" x="18" y="135" text-anchor="middle" style="font-weight:700">${label()}</text><g id="hover"></g>`;
+  $("chart").innerHTML=o;
+}
+function inspect(t){
+  if(!geo?.x) return;
+  const tol=Math.max((geo.end-geo.start)/100,3600000);
+  const lines=series.map((s,i)=>{let best; s.rows.forEach(r=>{if(!best||Math.abs(r.obs_time-t)<Math.abs(best.obs_time-t))best=r;}); return best&&Math.abs(best.obs_time-t)<=tol?{s,i,r:best}:null;}).filter(Boolean);
+  $("hover").innerHTML=`<line class="hover-line" x1="${geo.x(t)}" x2="${geo.x(t)}" y1="18" y2="252"/>`+lines.map(a=>`<circle class="hover-dot" style="fill:${COLORS[a.i]}" r="4" cx="${geo.x(a.r.obs_time)}" cy="${geo.y(a.r[metric])}"/>`).join("");
+  $("tooltip").innerHTML=esc(fmt(t))+lines.map(a=>`<br>${esc(a.s.id)}: ${num(a.r[metric])} (${esc(fmt(a.r.obs_time))})`).join("");
+  $("tooltip").style.display="block"; $("sliderReadout").textContent=fmt(t);
+}
+$("chartSlider").oninput=e=>inspect(times[+e.target.value]);
+$("chart").onpointermove=e=>{if(!geo?.x||!times.length)return; const b=$("chart").getScreenCTM().inverse(), px=new DOMPoint(e.clientX,e.clientY).matrixTransform(b).x; let k=0; times.forEach((t,i)=>{if(Math.abs(geo.x(t)-px)<Math.abs(geo.x(times[k])-px))k=i;}); $("chartSlider").value=k; inspect(times[k]);};
+function period(btn){document.querySelectorAll("[data-h],#customBtn").forEach(b=>b.classList.toggle("active",b===btn));$("custom").hidden=true;}
+document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{hours=+b.dataset.h;custom=null;period(b);load();});
+$("customBtn").onclick=()=>$("custom").hidden=!$("custom").hidden;
+$("cancel").onclick=()=>$("custom").hidden=true;
+$("apply").onclick=()=>{const a=$("d1").value,b=$("d2").value,n=(Date.parse(b)-Date.parse(a))/86400000; if(!(n>=0&&n<=365)) return say("Choose a start date on or before the end date, no more than one year apart."); custom=[a,b]; period($("customBtn")); load();};
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{metric=b.dataset.m; document.querySelectorAll("[data-m]").forEach(o=>o.classList.toggle("active",o===b)); if(geo)render();});
+function choices(){$("cmp").innerHTML='<option value="">Choose another well…</option>'+[...$("well").options].map(o=>o.value).filter(v=>v!==$("well").value&&!compare.includes(v)).map(v=>`<option>${esc(v)}</option>`).join("");$("add").disabled=compare.length>=3;}
+$("add").onclick=()=>{const v=$("cmp").value;if(v&&compare.length<3){compare.push(v);choices();load();}};
+$("clear").onclick=()=>{compare=[];choices();load();};
+$("well").onchange=()=>{compare=[];choices();history.replaceState(null,"","?well="+encodeURIComponent($("well").value));load();};
+function save(blob,ext){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="groundwater-"+$("well").value.replace(/\W+/g,"-")+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
+$("csv").onclick=()=>{const keys=["well_id","obs_time","depth_to_water","groundwater_elev","qc_status","qc_reason","provider","provider_status"];const cell=v=>'"'+String(v??"").replace(/^[=+@]/,"'$&").replace(/"/g,'""')+'"';const rows=series.flatMap(s=>s.all);if(!rows.length)return say("There are no observations to export.");save(new Blob([[keys.join(","),...rows.map(r=>keys.map(k=>cell(k==="obs_time"?fmt(r[k]):r[k])).join(","))].join("\n")],{type:"text/csv"}),".csv");};
+function chartImage(done){
+  if(!geo?.x) return say("There is no hydrograph to export yet.");
+  const c=$("chart").cloneNode(true); c.setAttribute("xmlns","http://www.w3.org/2000/svg");c.setAttribute("width",1800);c.setAttribute("height",600);c.querySelector("#hover").remove();
+  c.insertAdjacentHTML("afterbegin","<style>text{font-family:Arial;font-size:11px;fill:#687985}.gridline{stroke:#e6ecef}</style>");
+  const img=new Image(); img.onload=()=>{const k=document.createElement("canvas");k.width=1800;k.height=750;const g=k.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,1800,750);g.fillStyle="#17354b";g.font="bold 34px Arial";g.fillText("BCRAGD Groundwater Monitoring: "+$("well").value,40,55);g.drawImage(img,0,80);g.font="24px Arial";series.forEach((s,i)=>{g.fillStyle=COLORS[i];g.fillRect(40+i*430,710,40,6);g.fillText(s.id,90+i*430,720);});done(k);};
+  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(c));
+}
+$("png").onclick=()=>chartImage(k=>k.toBlob(b=>save(b,".png")));
+$("report").onclick=()=>{if(!geo?.x)return say("There is no hydrograph to report yet.");const w=window.open("","_blank");if(!w)return say("Allow pop-ups to open the report.");chartImage(k=>{const rows=series.map(s=>{const v=s.rows.map(r=>r[metric]);return `<tr><td>${esc(s.id)}</td><td>${num(v.at(-1))}</td><td>${num(v.length?Math.min(...v):null)}</td><td>${num(v.length?Math.max(...v):null)}</td></tr>`;}).join("");
+w.document.write(`<title>BCRAGD Groundwater Summary</title><style>body{font-family:Arial;color:#20313d;margin:30px}h1{color:#17354b;font-size:21px}img.g{width:100%}td,th{border:1px solid #d9e2e7;padding:6px 12px;font-size:12px}table{border-collapse:collapse}</style><h1>Bandera County River Authority &amp; Groundwater District<br>Groundwater Summary Report</h1><p>${label()}<br>${fmt(geo.start)} to ${fmt(geo.end)}</p><img class="g" src="${k.toDataURL()}"><table><tr><th>Well</th><th>Latest</th><th>Minimum</th><th>Maximum</th></tr>${rows}</table><p><i>This data is considered provisional.</i></p>`);w.document.close();setTimeout(()=>w.print(),500);});};
+async function init(){
+  if(!OBS_URL.startsWith("http")){say("Setup needed: open this file in a text editor and set OBS_URL to your Monitor Well layer URL.");$("note").textContent="Not connected";return;}
+  try{
+    const ids=(await query({where:"well_id IS NOT NULL",outFields:"well_id",returnDistinctValues:true,returnGeometry:false,orderByFields:"well_id"})).map(r=>String(r.well_id));
+    if(!ids.length) throw new Error("No wells were returned.");
+    $("well").innerHTML=ids.map(v=>`<option>${esc(v)}</option>`).join(""); $("well").disabled=false;
+    const q=new URLSearchParams(location.search).get("well"); if(ids.includes(q))$("well").value=q;
+    choices(); await load(); setInterval(()=>{if(!custom)load();},300000);
+  }catch(e){say("Unable to load monitor wells: "+e.message);}
+}
+init();
+</script>
+</body>
+</html>
