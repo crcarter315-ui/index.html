@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BCRAGD | Rainfall Monitoring</title>
+<link rel="preconnect" href="https://services3.arcgis.com" crossorigin>
 
 <style>
 :root {
@@ -919,6 +920,8 @@ async function queryFeatures(url, params) {
       resultRecordCount:String(PAGE_SIZE)
     });
 
+    const started = performance.now();
+
     const response = await fetch(
       url + "/query?" + p.toString(),
       {mode:"cors"}
@@ -939,6 +942,12 @@ async function queryFeatures(url, params) {
     }
 
     const features = data.features || [];
+
+    console.log(
+      "Query " + (url === OBS_TABLE ? "observations" : "stations") + ": " +
+      ((performance.now() - started) / 1000).toFixed(1) + " s, " +
+      features.length + " rows"
+    );
 
     all.push(...features.map(f => f.attributes || {}));
 
@@ -1098,7 +1107,7 @@ async function loadStations() {
 
   updateStationDetails(selectedStation);
 
-  await refreshSelectedStation();
+  await refreshSelectedStation(true);
 }
 
 // ------------------------------------------------------------
@@ -1661,7 +1670,7 @@ function renderRainfall(rows) {
 // REFRESH SELECTED STATION
 // ------------------------------------------------------------
 
-async function refreshSelectedStation() {
+async function refreshSelectedStation(stationIsFresh) {
 
   if (!selectedStation || requestInProgress) return;
 
@@ -1684,17 +1693,21 @@ async function refreshSelectedStation() {
         periodEnd - periodHours(periodMode) * 3600000;
     }
 
-    // Refresh current station totals and metadata.
-    const freshStations = await queryFeatures(STATION_LAYER, {
+    // Request station totals and observations at the same time.
+    // On first load the station list is already current.
+    const stationId = Number(selectedStation.station_id);
 
-      where:
-        "station_id = " + Number(selectedStation.station_id),
+    const [freshStations, rows] = await Promise.all([
 
-      outFields:"*",
+      stationIsFresh === true ? [] : queryFeatures(STATION_LAYER, {
+        where: "station_id = " + stationId,
+        outFields: "*",
+        returnGeometry: "false"
+      }),
 
-      returnGeometry:"false"
+      loadObservations(stationId, periodStart, periodEnd)
 
-    });
+    ]);
 
     if (freshStations.length) {
 
@@ -1703,13 +1716,6 @@ async function refreshSelectedStation() {
       updateStationDetails(selectedStation);
 
     }
-
-    // Load historical rainfall observations.
-    const rows = await loadObservations(
-      selectedStation.station_id,
-      periodStart,
-      periodEnd
-    );
 
     if (requestId !== observationRequestId) return;
 
