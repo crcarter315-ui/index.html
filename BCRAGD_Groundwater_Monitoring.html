@@ -209,7 +209,7 @@
 <h1>Groundwater Monitoring</h1><div class="subtitle">Monitor well water levels and recent observations</div></div></header>
 <main>
 <div class="toolbar"><div><label for="well">SELECT A MONITOR WELL</label><select id="well" disabled><option>Loading monitor wells…</option></select></div>
-<div><label>HYDROGRAPH PERIOD</label><div class="periods"><button data-h="24">24 Hours</button><button data-h="168">7 Days</button><button data-h="720" class="active">30 Days</button><button id="customBtn">Custom</button></div></div>
+<div><label>HYDROGRAPH PERIOD</label><div class="periods"><button data-h="168">7 Days</button><button data-h="720" class="active">30 Days</button><button data-h="8760">1 Year</button><button id="customBtn">Custom</button></div></div>
 <div class="spacer"></div><div class="refresh-note" id="note">Connecting to monitoring data…</div></div>
 <div class="custom-range-toolbar" id="custom" hidden><div><label for="d1">START DATE</label><input type="date" id="d1"></div><div><label for="d2">END DATE</label><input type="date" id="d2"></div><button id="apply">Load Custom Range</button><button id="cancel">Cancel</button><span class="range-help">Choose any date range up to 1 year. Dates use Central Time.</span></div>
 <details class="export-menu"><summary>Export ▾</summary><div class="export-menu-options"><button id="png">Hydrograph PNG</button><button id="csv">Observation CSV</button><button id="report">BCRAGD Summary Report</button></div></details>
@@ -390,6 +390,17 @@ function chartImage(done){
 $("png").onclick=()=>chartImage(k=>k.toBlob(b=>save(b,".png")));
 $("report").onclick=()=>{if(!geo?.x)return say("There is no hydrograph to report yet.");const w=window.open("","_blank");if(!w)return say("Allow pop-ups to open the report.");chartImage(k=>{const rows=series.map(s=>{const v=s.rows.map(r=>r[metric]);return `<tr><td>${esc(name(s.id))}</td><td>${num(v.at(-1))}</td><td>${num(v.length?Math.min(...v):null)}</td><td>${num(v.length?Math.max(...v):null)}</td></tr>`;}).join("");
 w.document.write(`<title>BCRAGD Groundwater Summary</title><style>body{font-family:Arial;color:#20313d;margin:30px}h1{color:#17354b;font-size:21px}img.g{width:100%}td,th{border:1px solid #d9e2e7;padding:6px 12px;font-size:12px}table{border-collapse:collapse}</style><h1>Bandera County River Authority &amp; Groundwater District<br>Groundwater Summary Report</h1><p>${label()}<br>${fmt(view?view[0]:geo.start)} to ${fmt(view?view[1]:geo.end)}</p><img class="g" src="${k.toDataURL()}"><table><tr><th>Well</th><th>Latest</th><th>Minimum</th><th>Maximum</th></tr>${rows}</table><p><i>This data is considered provisional.</i></p>`);w.document.close();setTimeout(()=>w.print(),500);});};
+// Popup links: ?well=ID&metric=elev|depth&days=N, or &start=YYYY-MM-DD&end=YYYY-MM-DD
+function applyLink(){
+  const p=new URLSearchParams(location.search), m=p.get("metric"), days=+p.get("days");
+  if(m){ metric=m==="elev"?"groundwater_elev":"depth_to_water"; document.querySelectorAll("[data-m]").forEach(b=>b.classList.toggle("active",b.dataset.m===metric)); }
+  const day=t=>new Date(t).toLocaleDateString("en-CA",{timeZone:"America/Chicago"}), ok=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"");
+  let range=ok(p.get("start"))&&ok(p.get("end"))?[p.get("start"),p.get("end")]:null;
+  const button=document.querySelector(`[data-h="${days*24}"]`);
+  if(!range&&button){hours=days*24;period(button);return;}
+  if(!range&&days>0&&days<=365) range=[day(Date.now()-days*86400000),day(Date.now())];
+  if(range){custom=range;$("d1").value=range[0];$("d2").value=range[1];period($("customBtn"));}
+}
 async function init(){
   if(!OBS_URL.startsWith("http")){say("Setup needed: open this file in a text editor and set OBS_URL to your Monitor Well layer URL.");$("note").textContent="Not connected";return;}
   try{
@@ -398,7 +409,7 @@ async function init(){
     await loadNames(ids); ids.sort((a,b)=>String(name(a)).localeCompare(String(name(b))));
     $("well").innerHTML=ids.map(v=>`<option value="${esc(v)}">${esc(name(v))}</option>`).join(""); $("well").disabled=false;
     const q=new URLSearchParams(location.search).get("well"); if(ids.includes(q))$("well").value=q;
-    choices(); await load(); setInterval(()=>{if(!custom)load();},300000);
+    applyLink(); choices(); await load(); setInterval(()=>{if(!custom)load();},300000);
   }catch(e){say("Unable to load monitor wells: "+e.message);}
 }
 init();
