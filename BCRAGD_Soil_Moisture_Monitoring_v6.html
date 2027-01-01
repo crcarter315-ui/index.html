@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BCRAGD | Soil Moisture Monitoring</title>
+<title>BCRAGD | Weather Observations</title>
 <style>
 :root {
   --navy:#17354b;
@@ -119,14 +119,14 @@ h2 { margin:0; font-size:16px; color:var(--navy); }
   <img src="https://bcragd1.maps.arcgis.com/sharing/rest/content/items/ab8c83d2fa3e4425b63dc759ff7227b0/data" alt="BCRAGD seal" class="header-logo">
   <div>
     <div class="eyebrow">BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</div>
-    <h1>Soil Moisture Monitoring</h1>
-    <div class="subtitle">Soil moisture profiles and associated weather observations</div>
+    <h1>Weather Observations</h1>
+    <div class="subtitle">Weather conditions and soil moisture observations from BCRAGD monitoring stations</div>
   </div>
 </header>
 <main>
   <div class="toolbar">
     <div>
-      <label for="stationSelect">SELECT A SOIL MOISTURE STATION</label>
+      <label for="stationSelect">SELECT A MONITORING STATION</label>
       <select id="stationSelect" disabled><option>Loading stations…</option></select>
     </div>
     <div>
@@ -139,7 +139,7 @@ h2 { margin:0; font-size:16px; color:var(--navy); }
       </div>
     </div>
     <div class="spacer"></div>
-    <div class="refresh-note" id="refreshNote">Connecting to public soil moisture data…</div>
+    <div class="refresh-note" id="refreshNote">Connecting to public weather and soil moisture data…</div>
   </div>
 
   <div class="custom-controls" id="customControls">
@@ -182,13 +182,13 @@ h2 { margin:0; font-size:16px; color:var(--navy); }
   </details>
 
   <div id="message" class="message"></div>
-  <div id="loading" class="loading">Loading public soil moisture station information…</div>
+  <div id="loading" class="loading">Loading public monitoring station information…</div>
 
   <section id="stationContent" hidden>
     <div class="chart-card" id="stationSummaryCard">
       <div class="station-heading">
         <div class="station-title-row">
-          <h2 id="stationName">Soil Moisture Station</h2>
+          <h2 id="stationName">Monitoring Station</h2>
           <span class="status-chip unavailable" id="dataStatus">Unavailable</span>
         </div>
         <div class="station-provider" id="stationProvider">—</div>
@@ -225,7 +225,7 @@ h2 { margin:0; font-size:16px; color:var(--navy); }
   </section>
 
   <div class="disclaimer">This data is considered provisional. Soil moisture is expressed as volumetric water content.</div>
-  <div class="source">Data provided by BCRAGD public soil moisture monitoring services. TWDB TexMesonet observations are currently included.</div>
+  <div class="source">Data provided by BCRAGD public weather and soil moisture monitoring services, including TWDB TexMesonet and USGS meteorological observations.</div>
 </main>
 </div>
 
@@ -234,7 +234,7 @@ h2 { margin:0; font-size:16px; color:var(--navy); }
 "use strict";
 
 // ============================================================
-// BCRAGD SOIL MOISTURE MONITORING
+// BCRAGD WEATHER OBSERVATIONS
 // STANDALONE PUBLIC HTML APPLICATION
 // VERSION 6 - PER-CHART SLIDERS REMOVED; HOVER INSPECTION RETAINED
 // Data service: Soil_Moisture_Stations_(Public)
@@ -266,8 +266,9 @@ const DEPTH_CONFIG = {
 const WEATHER_CONFIG = {
   airTemp: {
     label:"Air Temperature", field:"Temperature", unit:"°F",
-    convert:v => (v * 9 / 5) + 32, digits:1, color:"#b45309",
-    note:"Stored in the observations table as the raw API temperature; displayed after Celsius-to-Fahrenheit conversion."
+    convert:v => (v * 9 / 5) + 32,
+    convertUSGS:v => v, digits:1, color:"#b45309",
+    note:"TWDB temperatures are converted from Celsius to Fahrenheit. USGS historical temperatures are already stored in Fahrenheit."
   },
   humidity: {
     label:"Relative Humidity", field:"Humidity", unit:"%",
@@ -275,8 +276,9 @@ const WEATHER_CONFIG = {
   },
   windSpeed: {
     label:"Wind Speed", field:"Wind_Speed", unit:"mph",
-    convert:v => v * 2.236936, digits:1, color:"#2f855a",
-    note:"Stored as the raw API wind speed; displayed after meters-per-second-to-miles-per-hour conversion."
+    convert:v => v * 2.236936,
+    convertUSGS:v => v, digits:1, color:"#2f855a",
+    note:"TWDB wind speeds are converted from meters per second to miles per hour. USGS historical wind speeds are already stored in miles per hour."
   },
   windDirection: {
     label:"Wind Direction", field:"Wind_Direction", unit:"degrees",
@@ -292,9 +294,9 @@ const WEATHER_CONFIG = {
     convert:v => v, digits:1, color:"#64748b"
   },
   precip: {
-    label:"Precipitation", field:"Precip", unit:"API value",
+    label:"Precipitation", field:"Precip", unit:"inches",
     convert:v => v, digits:3, color:"#0f766e",
-    note:"The current API field's raw unit has not yet been confirmed. Values are plotted without unit conversion."
+    note:"Precipitation is read from the historical table Precip field and stored in inches."
   }
 };
 
@@ -464,7 +466,7 @@ async function loadStations() {
     orderByFields:"Provider ASC,StationName ASC"
   });
   stations = rows.filter(s => s.StationID !== null && s.StationID !== undefined);
-  if (!stations.length) throw new Error("The public soil moisture station layer returned no station records.");
+  if (!stations.length) throw new Error("The public monitoring station layer returned no station records.");
 
   const select = $("stationSelect");
   select.innerHTML = "";
@@ -522,8 +524,8 @@ else if (age <= 180 * 60000) kind = "delayed";
 
 // ------------------------------------------------------------
 // LOAD OBSERVATIONS FROM RELATED TABLE 1
-// One table row = one station + one depth + one timestamp.
-// Weather values repeat across depth rows; they are deduplicated later.
+// Soil rows are depth-specific; weather-only rows have Depth_cm = null.
+// Both row types are retained and weather values are deduplicated by timestamp.
 // ------------------------------------------------------------
 
 async function loadObservations(stationId, provider, start, end) {
@@ -549,8 +551,10 @@ async function loadObservations(stationId, provider, start, end) {
       solar_radiation:finiteOrNull(row.Solar_Radiation),
       air_pressure:finiteOrNull(row.Air_Pressure),
       precip:finiteOrNull(row.Precip)
-    })).filter(row => Number.isFinite(row.obs_time) && row.depth_cm !== null)
-      .sort((a,b) => a.obs_time-b.obs_time || a.depth_cm-b.depth_cm || Number(a.OBJECTID)-Number(b.OBJECTID));
+    })).filter(row => Number.isFinite(row.obs_time))
+      .sort((a,b) => a.obs_time-b.obs_time ||
+        (a.depth_cm ?? -1)-(b.depth_cm ?? -1) ||
+        Number(a.OBJECTID)-Number(b.OBJECTID));
   }
 
   // First use the efficient server-side date-range query.
@@ -630,7 +634,7 @@ function buildWeatherRows(rows) {
   };
   rows.forEach(row => {
     if (!byTime.has(row.obs_time)) {
-      const record = {obs_time:row.obs_time};
+      const record = {obs_time:row.obs_time, Provider:row.Provider || ""};
       Object.entries(fieldMap).forEach(([target,source]) => {
         record[target] = row[source];
       });
@@ -897,10 +901,16 @@ function renderWeatherChart(key, rows) {
   const tbody = $(statsId)?.querySelector("tbody");
   if (!svg || !tbody) return;
 
-  const allPoints = rows.map(row => ({
-    obs_time:row.obs_time,
-    value:finiteOrNull(row[config.field]) === null ? null : config.convert(Number(row[config.field]))
-  })).filter(row => row.value !== null).sort((a,b)=>a.obs_time-b.obs_time);
+  const allPoints = rows.map(row => {
+    const raw = finiteOrNull(row[config.field]);
+    const provider = String(row.Provider || "").trim().toUpperCase();
+    const convert = provider === "USGS" && typeof config.convertUSGS === "function"
+      ? config.convertUSGS : config.convert;
+    return {
+      obs_time:row.obs_time,
+      value:raw === null ? null : convert(Number(raw))
+    };
+  }).filter(row => row.value !== null).sort((a,b)=>a.obs_time-b.obs_time);
 
   const view = {start:periodStart,end:periodEnd};
   const points = allPoints.filter(point => point.obs_time >= periodStart && point.obs_time <= periodEnd);
@@ -1086,7 +1096,7 @@ async function refreshSelectedStation() {
     }
   } catch(err) {
     if (requestId!==observationRequestId) return;
-    showMessage("Unable to retrieve soil moisture observations: "+err.message+" Confirm that the public ArcGIS service allows queries and that the selected date range contains records.",true);
+    showMessage("Unable to retrieve monitoring observations: "+err.message+" Confirm that the public ArcGIS service allows queries and that the selected date range contains records.",true);
     $("refreshNote").textContent="Update failed";
   } finally {
     if (requestId===observationRequestId) requestInProgress=false;
@@ -1225,8 +1235,8 @@ function exportSummaryReport() {
   }).join("") : "";
   const moistureSection = moistureSelected ? `<h2>Soil Moisture by Probe Depth</h2><img class="chart" src="${moistureImage}" alt="Soil moisture time series"><h2>Soil Moisture Statistics</h2><table class="statistics-table"><thead><tr><th>Depth</th><th>Minimum</th><th>Maximum</th><th>Range</th><th>Records</th></tr></thead><tbody>${depthRows}</tbody></table>` : "";
   const weatherSection=weatherImages.map(item=>`<h2>${escapeHtml(item.label)}</h2><img class="chart" src="${item.src}" alt="${escapeHtml(item.label)} chart">`).join("");
-  const report=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BCRAGD Soil Moisture Summary</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#20313d;font:13px Arial,sans-serif}.sheet{max-width:1050px;margin:24px auto;background:#fff;padding:28px 34px;box-shadow:0 2px 14px #0001}header{display:flex;align-items:center;gap:18px;background:#17354b;color:#fff;padding:18px 20px;border-radius:8px}header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#fff}h1{font-size:22px;margin:0 0 5px}header p{margin:0 0 4px;opacity:.85;font-size:11px}h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}.meta{margin-top:10px;color:#657783;font-size:11px;line-height:1.6}.chart{display:block;width:100%;border:1px solid #e1e7eb;border-radius:6px;margin:8px 0 16px}.statistics-table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:12px}.statistics-table th,.statistics-table td{text-align:left;padding:9px 12px;border-bottom:1px solid #e3e9ec}.note{font-size:10px;color:#657783;line-height:1.5;margin-top:18px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;box-shadow:none;padding:12mm}}@media(max-width:650px){.sheet{margin:0;padding:15px}header{align-items:flex-start}header img{width:48px;height:48px}}</style></head><body><div class="sheet"><header><img src="${logo}" alt="BCRAGD seal"><div><h1>Soil Moisture Monitoring Summary</h1><p>BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</p><p>Prepared ${fmtDate(Date.now())}</p></div></header><div class="meta"><strong>${escapeHtml(selectedStation.StationName||"Soil Moisture Station")}</strong><br>TWDB · Station ${escapeHtml(selectedStation.StationID)} · ${escapeHtml(selectedStation.County||"County not reported")} County<br>Selected period: ${fmtDate(periodStart)} to ${fmtDate(periodEnd)} · ${observations.length.toLocaleString()} depth observations</div>${moistureSection}${weatherSection}<p class="note">Data are provisional. Soil moisture is displayed as volumetric water content. Air temperature and wind speed are converted for display; precipitation is shown as the raw API field value because the API field unit has not yet been confirmed. Weather values may repeat on separate depth records and are deduplicated by timestamp for charting.</p></div></body></html>`;
-  downloadBlob(new Blob([report],{type:"text/html;charset=utf-8"}),safeFilename(selectedStation.StationName)+"-BCRAGD-soil-moisture-summary.html");
+  const report=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BCRAGD Weather Observations Summary</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2f4;color:#20313d;font:13px Arial,sans-serif}.sheet{max-width:1050px;margin:24px auto;background:#fff;padding:28px 34px;box-shadow:0 2px 14px #0001}header{display:flex;align-items:center;gap:18px;background:#17354b;color:#fff;padding:18px 20px;border-radius:8px}header img{width:64px;height:64px;object-fit:cover;border-radius:50%;background:#fff}h1{font-size:22px;margin:0 0 5px}header p{margin:0 0 4px;opacity:.85;font-size:11px}h2{font-size:15px;color:#17354b;border-bottom:1px solid #d9e2e7;padding-bottom:7px;margin:24px 0 10px}.meta{margin-top:10px;color:#657783;font-size:11px;line-height:1.6}.chart{display:block;width:100%;border:1px solid #e1e7eb;border-radius:6px;margin:8px 0 16px}.statistics-table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:12px}.statistics-table th,.statistics-table td{text-align:left;padding:9px 12px;border-bottom:1px solid #e3e9ec}.note{font-size:10px;color:#657783;line-height:1.5;margin-top:18px}@media print{body{background:#fff}.sheet{margin:0;max-width:none;box-shadow:none;padding:12mm}}@media(max-width:650px){.sheet{margin:0;padding:15px}header{align-items:flex-start}header img{width:48px;height:48px}}</style></head><body><div class="sheet"><header><img src="${logo}" alt="BCRAGD seal"><div><h1>Weather Observations Summary</h1><p>BANDERA COUNTY RIVER AUTHORITY &amp; GROUNDWATER DISTRICT</p><p>Prepared ${fmtDate(Date.now())}</p></div></header><div class="meta"><strong>${escapeHtml(selectedStation.StationName||"Monitoring Station")}</strong><br>${escapeHtml(selectedStation.Provider||"Provider")} · Station ${escapeHtml(selectedStation.StationID)} · ${escapeHtml(selectedStation.County||"County not reported")} County<br>Selected period: ${fmtDate(periodStart)} to ${fmtDate(periodEnd)} · ${observations.length.toLocaleString()} observations</div>${moistureSection}${weatherSection}<p class="note">Data are provisional. Soil moisture is displayed as volumetric water content. Air temperature and wind speed are converted for display; precipitation is read from the Precip field and displayed in inches. Weather values may repeat on separate depth records and are deduplicated by timestamp for charting.</p></div></body></html>`;
+  downloadBlob(new Blob([report],{type:"text/html;charset=utf-8"}),safeFilename(selectedStation.StationName)+"-BCRAGD-weather-observations-summary.html");
 }
 
 // ------------------------------------------------------------
@@ -1282,7 +1292,7 @@ async function initialize() {
     },REFRESH_MS);
   } catch(err) {
     $("loading").style.display="none";
-    showMessage("Could not load the public soil moisture station list: "+err.message+" Confirm that the public ArcGIS feature service allows queries and that the browser can reach ArcGIS Online.",true);
+    showMessage("Could not load the public monitoring station list: "+err.message+" Confirm that the public ArcGIS feature service allows queries and that the browser can reach ArcGIS Online.",true);
     $("stationSelect").disabled=true;
     $("stationSelect").innerHTML="<option>Unable to load stations</option>";
   }
